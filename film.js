@@ -1,0 +1,2 @@
+// Written by tools/prepare_film.py. Do not edit by hand.
+export default {"version": "e0d712fb", "fps": 24, "frames": 416, "tallW": 0.5, "clips": [{"from": 0, "to": 76, "tallX": 0.2896}, {"from": 76, "to": 150, "tallX": 0.2896}, {"from": 150, "to": 238, "tallX": 0.3094}, {"from": 238, "to": 318, "tallX": 0.4198}, {"from": 318, "to": 416, "tallX": 0.25}], "places": {"leaf": 66, "fruit": 128, "wood": 286}};

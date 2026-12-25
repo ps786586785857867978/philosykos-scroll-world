@@ -2,20 +2,19 @@
 @font-face { font-family: 'Grove'; src: url('./public/fonts/grove.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Grove'; src: url('./public/fonts/grove-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
-/* Colours are sampled from the painting. */
+/* The film brings the colour. The page only adds its own shade and evening sky. */
 :root {
-  --fig: #3b1c2e;         /* skin of the fig, shaded side */
-  --fig-deep: #26111d;
-  --sky: #fbefd4;         /* evening sky behind the hills */
-  --sky-soft: #dccab9;
-  --gutter: clamp(20px, 2.8vw, 48px);
-  --strip: 64px;
+  --shade: #1f160c;       /* deep bark shadow */
+  --sky: #fdf3dc;         /* evening sky behind the hills */
+  --sky-soft: #e9dcc0;
+  --gutter: clamp(20px, 3.4vw, 60px);
+  --strip: 66px;
   --safe: env(safe-area-inset-bottom, 0px);
-  --screens: 7;           /* script.js sets the real length */
+  --screens: 5.2;         /* script.js sets the real length */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--fig); color: var(--sky); -webkit-text-size-adjust: 100%; }
+html { background: var(--shade); color: var(--sky); -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 400 clamp(19px, 1.45vw, 23px)/1.42 'Grove', 'Gill Sans', 'Trebuchet MS', sans-serif; word-spacing: -.08em; -webkit-font-smoothing: antialiased; }
 h1, h2, p { margin: 0; font-weight: 400; }
 h2 { font-size: clamp(38px, 5.1vw, 92px); line-height: 1.02; letter-spacing: -.012em; word-spacing: -.13em; text-wrap: balance; }
@@ -24,12 +23,12 @@ a { color: inherit; }
 .beat:focus { outline: none; }
 .whole { white-space: nowrap; }
 
-.skip { position: fixed; z-index: 30; top: 12px; left: 12px; padding: 12px 18px; background: var(--sky); color: var(--fig); transform: translateY(-200%); }
+.skip { position: fixed; z-index: 30; top: 12px; left: 12px; padding: 12px 18px; background: var(--sky); color: var(--shade); transform: translateY(-200%); }
 .skip:focus { transform: none; }
 
 /* ---------- the map along the bottom ---------- */
 
-.strip { position: fixed; z-index: 20; inset: auto 0 0; height: calc(var(--strip) + var(--safe)); padding: 0 var(--gutter) var(--safe); background: var(--fig); }
+.strip { position: fixed; z-index: 20; inset: auto 0 0; height: calc(var(--strip) + var(--safe)); padding: 0 var(--gutter) var(--safe); background: var(--shade); }
 .map { position: relative; height: 100%; display: flex; align-items: stretch; justify-content: space-between; gap: 12px; }
 .map a { display: flex; align-items: center; min-width: 44px; text-decoration: none; white-space: nowrap; }
 .name { font-weight: 700; }
@@ -48,9 +47,10 @@ a { color: inherit; }
 .beat-start .still { max-height: 56vh; }
 .words > * + * { margin-top: .85em; }
 .words p { max-width: 31em; text-wrap: pretty; }
+.beat-path .words { padding-top: 0; }
 .cue { display: none; }
 .ways { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
-.buy, .play { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border: 0; background: var(--sky); color: var(--fig-deep); font: inherit; font-weight: 700; word-spacing: inherit; text-decoration: none; cursor: pointer; transition: background .2s; }
+.buy, .play { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border: 0; background: var(--sky); color: var(--shade); font: inherit; font-weight: 700; word-spacing: inherit; text-decoration: none; cursor: pointer; transition: background .2s; }
 .play[hidden] { display: none; }
 .buy:hover, .play:hover { background: #fff; }
 .again { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .25em; text-decoration-thickness: 1px; }
@@ -60,10 +60,22 @@ a { color: inherit; }
 /* ---------- the walk ---------- */
 
 .walking .walk { height: calc((var(--screens) + 1) * 100vh); height: calc((var(--screens) + 1) * 100lvh); padding: 0; }
-.walking .stage { display: block; position: fixed; inset: 0 0 auto; height: calc(100vh - var(--strip)); height: calc(100lvh - var(--strip)); overflow: hidden; background: var(--fig); }
-.stage .first, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.stage canvas { visibility: hidden; }
-.stage.is-live canvas { visibility: visible; }
+.walking .stage { display: block; position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; overflow: hidden; background: var(--shade); }
+/* A little shade along the foot of the picture, so the map can always be read. */
+.walking .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 190px; background: linear-gradient(0deg, rgb(31 22 12 / .78) 0, rgb(31 22 12 / .6) 34%, rgb(31 22 12 / .22) 70%, transparent 100%); }
+.stage .first, .stage video, .stage canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage video, .stage canvas { visibility: hidden; }
+.stage video.is-front, .stage.is-live canvas { visibility: visible; }
+.stage.is-live .first { visibility: hidden; }
+
+.motes { position: absolute; z-index: 2; inset: 0 0 -80%; pointer-events: none; }
+.motes i { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: radial-gradient(circle, rgb(255 240 200) 0, rgb(255 226 160 / .55) 45%, transparent 72%); opacity: 0; animation: drift linear infinite; }
+@keyframes drift {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  20%, 75% { opacity: var(--glow); }
+  100% { opacity: 0; transform: translate3d(5vw, -13vh, 0); }
+}
+@media (hover: none) and (pointer: coarse) { .motes { display: none; } }
 
 .walking .still { display: none; }
 .walking .beat { position: fixed; z-index: 10; inset: auto 0 calc(var(--strip) + var(--safe)); opacity: 0; pointer-events: none; will-change: opacity; }
@@ -71,36 +83,42 @@ a { color: inherit; }
 .walking .words { padding: 0 var(--gutter) clamp(26px, 5vh, 60px); will-change: transform; }
 .walking .is-here a { pointer-events: auto; }
 
-/* Shade falls on the ground only while there are words on it. */
-.walking .beat::before { content: ''; position: absolute; z-index: -1; inset: -34vh 0 0; pointer-events: none;
-  background: radial-gradient(118% 100% at 0 100%, rgb(38 17 29 / .9) 0, rgb(38 17 29 / .82) 30%, rgb(38 17 29 / .5) 55%, rgb(38 17 29 / .16) 78%, transparent 100%); }
+/* Shade falls behind words only while they are there. It is the film's own brown, never a tint. */
+.walking .beat::before { content: ''; position: absolute; z-index: -1; inset: -30vh 0 calc(var(--strip) * -1 - var(--safe)); pointer-events: none;
+  background: radial-gradient(88% 112% at 0 100%, rgb(31 22 12 / .9) 0, rgb(31 22 12 / .82) 36%, rgb(31 22 12 / .64) 58%, rgb(31 22 12 / .2) 82%, transparent 100%); }
 
+.walking .words { text-shadow: 0 0 .5em rgb(31 22 12 / .45); }
+.walking .buy { text-shadow: none; }
 .walking h2 { max-width: 11.5em; }
 .walking .words p { max-width: 27em; text-wrap: balance; }
 .walking .words h2 + p { margin-top: .8em; }
 .walking .words .ways { max-width: none; margin-top: 1.4em; }
+@media (max-width: 1180px) and (min-aspect-ratio: 4/5) and (min-height: 521px) { .walking .words .ways { flex-direction: column; align-items: flex-start; gap: 6px; } }
 
 .walking .beat-start h1 { font-size: min(14.5vw, 34vh); line-height: .86; letter-spacing: -.025em; margin-left: -.03em; white-space: nowrap; }
 .walking .beat-start .words { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 40px; }
 .walking .beat-start h1 { grid-column: 1 / -1; }
 .walking .beat-start p { margin-top: 1.5em; }
-.walking .beat-start::before { inset: -20vh 0 0; background: linear-gradient(0deg, rgb(38 17 29 / .9) 0, rgb(38 17 29 / .74) 42%, rgb(38 17 29 / .54) 66%, rgb(38 17 29 / .2) 84%, transparent 100%); }
+.walking .beat-start::before { inset: -20vh 0 calc(var(--strip) * -1 - var(--safe)); background: linear-gradient(0deg, rgb(31 22 12 / .9) 0, rgb(31 22 12 / .74) 42%, rgb(31 22 12 / .54) 66%, rgb(31 22 12 / .2) 84%, transparent 100%); }
 .walking .cue { display: block; font-weight: 700; }
 
 .walking .beat-scent :is(h2, p) { max-width: min(27em, 34vw); }
 /* Kept clear of the bottle, which stays in full sun. */
-.walking .beat-scent::before { inset: -30vh 0 0; background: radial-gradient(56% 100% at 0 100%, rgb(38 17 29 / .94) 0, rgb(38 17 29 / .88) 42%, rgb(38 17 29 / .62) 64%, rgb(38 17 29 / .22) 84%, transparent 100%); }
+.walking .beat-scent::before { inset: -30vh 0 calc(var(--strip) * -1 - var(--safe)); background: radial-gradient(56% 100% at 0 100%, rgb(31 22 12 / .94) 0, rgb(31 22 12 / .88) 42%, rgb(31 22 12 / .62) 64%, rgb(31 22 12 / .22) 84%, transparent 100%); }
+
+.walking .beat-path p { font-size: clamp(24px, 2.4vw, 40px); line-height: 1.2; }
 
 /* Stops stand where they are in the walk, so the line reaches a word as you reach the place. */
 .walking .map { display: block; }
-.walking .map-line { display: block; position: absolute; inset: 0 0 auto; height: 3px; background: rgb(251 239 212 / .24); }
+.walking .strip { background: none; }
+.walking .map-line { display: block; position: absolute; inset: 0 0 auto; height: 2px; background: rgb(253 243 220 / .38); }
 .walking .map-line i { display: block; height: 100%; background: var(--sky); transform: scaleX(0); transform-origin: 0 0; }
 .walking .map a { position: absolute; top: 0; bottom: 0; left: 0; }
 .walking .map .stop { left: calc(var(--at, 0) * 100%); transform: translateX(-50%); justify-content: center; }
-.walking .stop::before { content: ''; position: absolute; top: 0; left: 50%; width: 3px; height: 12px; margin-left: -1.5px; background: var(--sky-soft); }
+.walking .stop::before { content: ''; position: absolute; top: 0; left: 50%; width: 2px; height: 9px; margin-left: -1px; background: var(--sky-soft); }
 .walking .map .stop:last-child { transform: translateX(-100%); justify-content: flex-end; }
 .walking .stop:last-child::before { left: auto; right: 0; }
-.walking .stop[aria-current]::before { background: var(--sky); height: 18px; }
+.walking .stop[aria-current]::before { background: var(--sky); height: 16px; }
 
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
   :root { --strip: 58px; }
@@ -112,11 +130,10 @@ a { color: inherit; }
   .walking .beat-start .cue { margin-top: .7em; }
   .walking .ways { gap: 4px 20px; }
   .walking .buy { padding: 0 18px; }
-  .walking .beat::before { inset: -26vh 0 0; background: linear-gradient(0deg, rgb(38 17 29 / .92) 0, rgb(38 17 29 / .8) 42%, rgb(38 17 29 / .36) 74%, transparent 100%); }
+  .walking .beat::before { inset: -26vh 0 calc(var(--strip) * -1 - var(--safe)); background: linear-gradient(0deg, rgb(31 22 12 / .92) 0, rgb(31 22 12 / .8) 42%, rgb(31 22 12 / .36) 74%, transparent 100%); }
 }
 
-/* Upright screens end with the strip rising into a panel for the words, so they never
-   cover the bottle. script.js shrinks the picture to the space left above it. */
+/* Upright screens end with a dark panel for the words, so they never cover the bottle. script.js shrinks the picture to the space left above it. */
 @media (max-aspect-ratio: 4/5) {
   .walking .beat-scent::before { display: none; }
   .walking .beat-scent .words { padding-top: clamp(22px, 3vh, 44px); padding-bottom: clamp(14px, 2.4vh, 40px); }
@@ -127,12 +144,12 @@ a { color: inherit; }
   :root { --strip: 48px; }
   .walking h2 { font-size: clamp(28px, 9vh, 44px); }
   .walking .beat-start h1 { font-size: min(11vw, 30vh); }
-  .walking .beat-start::before { inset: -26vh 0 0; background: linear-gradient(0deg, rgb(38 17 29 / .9) 0, rgb(38 17 29 / .78) 55%, rgb(38 17 29 / .6) 74%, transparent 100%); }
+  .walking .beat-start::before { inset: -26vh 0 calc(var(--strip) * -1 - var(--safe)); background: linear-gradient(0deg, rgb(31 22 12 / .9) 0, rgb(31 22 12 / .78) 55%, rgb(31 22 12 / .6) 74%, transparent 100%); }
   body { font-size: 17px; }
   .walking .ways { gap: 14px; flex-wrap: nowrap; }
   .walking .buy { min-height: 44px; padding: 0 14px; white-space: nowrap; }
   .walking .again { white-space: nowrap; }
-  .walking .beat-scent::before { inset: -40vh 0 0; background: radial-gradient(64% 100% at 0 100%, rgb(38 17 29 / .94) 0, rgb(38 17 29 / .9) 50%, rgb(38 17 29 / .66) 70%, rgb(38 17 29 / .22) 88%, transparent 100%); }
+  .walking .beat-scent::before { inset: -40vh 0 calc(var(--strip) * -1 - var(--safe)); background: radial-gradient(64% 100% at 0 100%, rgb(31 22 12 / .94) 0, rgb(31 22 12 / .9) 50%, rgb(31 22 12 / .66) 70%, rgb(31 22 12 / .22) 88%, transparent 100%); }
   .walking .words { padding-bottom: 12px; }
   .walking .words > * + * { margin-top: .6em; }
 }

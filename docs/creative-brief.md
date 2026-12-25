@@ -7,15 +7,15 @@
 
 ## Story map
 
-The painting fills the screen from the first pixel to the last. There is no separate opening page and nothing after the bottle.
+The film fills the screen from the first pixel to the last. There is no separate opening page and nothing after the bottle.
 
 | Place | Visual moment | On-page copy | Share of the scroll |
 | --- | --- | --- | --- |
 | Start | The whole tree on its hillside | “The whole fig tree” | 0% |
-| Leaf | Under the canopy, first fig in sight | “A green world, held in light.” | 15% |
-| Fruit | Close fig and leaf | “A fig, still warm from the sun.” | 29% |
-| (crossing) | Down through a band of fig leaves | None | 35 to 58% |
-| Wood | Slow descent along the old trunk | “Stay close to the bark.” The coconut remains a visual cue only | 68% |
+| Leaf | Under the canopy, first fig in sight | “A green world, held in light.” | 16% |
+| Fruit | Close fig and leaf | “A fig, still warm from the sun.” | 31% |
+| (passing) | Past the leaf, over the valley, down between the rows of trees | “Follow the path beneath the fig trees.” | 47% |
+| Wood | Slow descent along the old trunk | “Stay close to the bark.” The coconut remains a visual cue only | 69% |
 | Scent | The bottle on its stone | “The whole tree, held in a scent.” | 100% |
 
 Leaf, fruit and wood are also the notes of the perfume, so the former “Not only the fruit” notes section now lives inside the walk, each note shown where you can see it.
@@ -24,26 +24,25 @@ The word “coconut” is not presented as an official Eau de Parfum note. Dipty
 
 ## Visual direction
 
-- **Palette:** Sampled from the painting. Fig skin (`#3b1c2e`) for the navigation strip and shade, evening-sky cream (`#fbefd4`) for words. The greens and golds belong to the film alone.
+- **Palette:** The film brings the colour, exactly as exported. The page adds only bark shadow (`#1f160c`) for shade and evening-sky cream (`#fdf3dc`) for words.
 - **Light:** Late-summer Mediterranean sun, softly diffused through a dense canopy.
 - **Materials:** Oil-painted foliage, dry limestone, deeply textured bark, glass and paper.
 - **Typography:** One family, GFS Neohellenic, from the Greek Font Society: a Greek typeface for a scent remembered from Mount Pelion. Even strokes stay readable over moving paint. Nothing smaller than about 16 px.
-- **Camera:** One forward journey through the grove, then a descent along the trunk toward the bottle. Scroll moves the visitor in either direction.
-- **Mood:** Quiet, botanical and tactile. The only interface is one strip along the bottom that works as a map of the walk.
-- **Text treatment:** All copy is HTML layered over the video, never baked into footage. Words always sit on the ground at the bottom left, and shade falls behind them only while they are there. On upright phones the last scene gives them a solid panel so they never cover the bottle.
+- **Camera:** One forward journey through the grove, then a descent along the trunk toward the bottle. Scroll scrubs the supplied export in either direction.
+- **Mood:** Quiet, botanical and tactile. The only interface is one fine line along the bottom that works as a map of the walk. A few specks of dust drift in the light.
+- **Text treatment:** All copy is HTML layered over the video, never baked into footage. Words always sit on the ground at the bottom left, and shade falls behind them only while they are there. On upright phones the last scene gives them a dark panel so they never cover the bottle.
 
 ## Technical plan
 
 - **Stack:** Static HTML, CSS and vanilla JavaScript; no framework or build step.
-- **Picture:** The page does not scrub video. An earlier version did, and it could not follow the scroll: a film only has a picture every few pixels of scroll, so small movements showed nothing or a jump. `tools/prepare_world.py` takes 59 key pictures from the export and measures how the paint moves between them; WebGL 2 draws the exact in-between picture for any scroll position.
-- **What was left out:** The orchard run in the export (5.9 to 9.8 seconds) is motion-blurred and cross-dissolved, so any stop inside it showed a double exposure. It is not used.
-- **The crossing:** Fig leaves cut from the project's own paintings form a band that rises with the scroll. The fig is above it and the old tree already below, so nothing fades and every stopping point is a finished picture.
-- **Pacing:** Keys are chosen by distance moved, not by time. Equal scroll gives equal movement along the whole walk.
-- **Scroll:** Native scrolling, with no snapping and no scroll hijacking. The picture follows within about a twentieth of a second. Words travel at exactly the speed of the scroll.
-- **Loading:** The exact first picture shows at once, then light copies of every key, then sharp ones, nearest first. Only the sharp pictures near the visitor stay on the graphics card.
-- **Navigation:** Leaf, Fruit, Wood and Scent stand on the strip at their true positions in the walk. Choosing one travels there through the grove; any scroll, tap or key press takes over at once.
+- **Playback:** Only frames of the film are ever shown. `tools/prepare_film.py` prepares the export and leaves the original untouched; its colours are not changed.
+- **The repaired join:** The export cross-dissolved from the valley into the orchard, a double exposure wherever a visitor stopped. It is replaced by a move built from the same footage: the orchard rises, solid, in front of the valley, as if the camera swooped down between the trees.
+- **Scroll:** Native scrolling, with no snapping and no scroll hijacking, at about 3.3 seconds of film per screen. The film follows with the same short glide as the Scroll World engine.
+- **Decoding:** Frames are decoded directly with WebCodecs, ahead of where the visitor is heading. Video elements are the fallback, seeking one step at a time.
+- **Media loading:** The exact first frame shows at once, then the first sharp clip, then a light copy of the whole film for anyone who runs ahead, then the other clips, nearest first. Clips are fetched whole, so scrubbing never waits on the network.
+- **Navigation:** Leaf, Fruit, Wood and Scent stand on the line at their true positions in the walk. Choosing one travels there through the film; any scroll, tap or key press takes over at once.
 - **Phones:** Upright screens get their own crop, with the framing following the subject.
-- **Reduced motion:** A page of paintings and text, with a button to play the film. The same page appears without JavaScript or WebGL 2, or if the pictures cannot load.
+- **Reduced motion:** A page of paintings and text, with a button to play the film. The same page appears without JavaScript or if the film cannot load.
 - **Accessibility:** Semantic sections, visible keyboard focus, skip link, real links for navigation. Words are checked against the painting behind them at WCAG AA contrast.
 
 ## Reference study
@@ -52,7 +51,7 @@ Reviewed 5 October 2026. These references informed pacing, scene continuity and 
 
 ### Required reference: Scroll World skill
 
-[oso95/scroll-world](https://github.com/oso95/scroll-world) describes a scroll-scrubbed continuous camera journey built from connected pre-rendered video clips, with scene planning, frame continuity, a portable scrub engine and mobile/reduced-motion considerations. Its process foregrounds frame-matched connectors. This project adapts the continuous journey, but draws it live from key pictures instead of scrubbing clips, and uses Magnific exports, an editorial fig-grove story and a static HTML implementation.
+[oso95/scroll-world](https://github.com/oso95/scroll-world) describes a scroll-scrubbed continuous camera journey built from connected pre-rendered video clips, with scene planning, frame continuity, a portable scrub engine and mobile/reduced-motion considerations. Its process foregrounds frame-matched connectors. This project adapts the continuous journey and scroll-to-time mapping, but uses Magnific exports, one assembled video, an editorial fig-grove story and a static HTML implementation.
 
 ### Four other interactive or scroll-led experiences
 
@@ -67,7 +66,7 @@ Reviewed 5 October 2026. These references informed pacing, scene continuity and 
 
 ## Generation and transition note
 
-The Magnific video was treated as a finished user-authored export. The transition was iterated in Magnific: early attempts barely changed the scene or mismatched at the join; later attempts were adjusted for the descending camera, coconut rolling down the trunk and bottle reveal. The user approved the final stitched editor export for this site. The web version takes upscaled stills from the export and leaves out its blurred middle.
+The Magnific video was treated as a finished user-authored export. The transition was iterated in Magnific: early attempts barely changed the scene or mismatched at the join; later attempts were adjusted for the descending camera, coconut rolling down the trunk and bottle reveal. The user approved the final stitched editor export for this site. The web version keeps the export's imagery and colours, and replaces its one cross-dissolve with a move made from the same footage.
 
 For a later media revision, compare each clip’s last frame with the next clip’s first frame before assembly; prompt text alone cannot guarantee a pixel-identical join.
 

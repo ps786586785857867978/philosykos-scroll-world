@@ -5,7 +5,7 @@
   "outputDirectory": ".",
   "headers": [
     {
-      "source": "/public/media/world/(.*).webp",
+      "source": "/public/media/film/(.*).mp4",
       "has": [{ "type": "query", "key": "v" }],
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },

@@ -14,37 +14,34 @@ Then open <http://localhost:4173>.
 
 ## How it works
 
-- **No video is scrubbed.** The page holds 59 sharp key pictures and, between each pair, a small map of how the paint moves. The graphics card (WebGL 2) draws the exact in-between picture for any scroll position, so equal scroll always gives equal movement, in both directions.
-- **The crossing** from the fig to the old tree is a band of fig leaves cut from the project's own paintings. It rises with the scroll, with one scene above it and the next below, so every stopping point is a finished picture. It replaces the orchard run in the export, which is motion-blurred and cross-dissolved.
-- **Words** rise from behind the strip at the speed of the scroll, rest, and leave upward.
-- **The strip** along the bottom is both the navigation and the progress line: each place stands where it is in the walk.
-- With reduced motion, without JavaScript or WebGL 2, or if the pictures cannot load, the page becomes paintings and text.
+- The film fills the screen for the whole page. Native scroll position decides which frame shows, with a short glide between the two. The method follows [oso95/scroll-world](https://github.com/oso95/scroll-world): filmed clips that meet on consecutive frames, held in memory, about 3.3 seconds of film per screen of scroll.
+- `player.js` decodes frames directly (WebCodecs) a little ahead of where the visitor is heading, so the picture keeps up with the scroll in both directions. Browsers without WebCodecs use video elements instead. Add `?tapes` to the address to see that version.
+- The line along the bottom is both the navigation and the progress line: each place stands where it is in the walk.
+- With reduced motion, without JavaScript, or if the film cannot load, the page becomes paintings and text.
 
 | File | What it holds |
 | --- | --- |
 | `index.html` | All the words, in reading order |
-| `styles.css` | The strip, the words over the picture, and the still version of the page |
-| `script.js` | The plan of the walk (length, places, crossing), words, and travel between places |
-| `painter.js` | Draws the picture for any point in the walk |
-| `world.js` | Facts about the pictures. Written by the script below; do not edit by hand |
-| `public/media/world/` | Key pictures (`wide`, `tall` for upright phones, `small` to start quickly), `movement.webp` and `leaves.webp` |
+| `styles.css` | The map, the words over the film, and the still version of the page |
+| `script.js` | Length of the walk, words, and travel between places |
+| `player.js` | Loading the clips and showing any frame at once |
+| `film.js` | Clip and place positions. Written by the script below; do not edit by hand |
+| `public/media/film/` | Clips and stills. Also written by the script |
 
-To make the walk longer or shorter, or move a place, change the numbers at the top of `script.js`.
+To make the walk longer or shorter, change `SCREENS` at the top of `script.js`.
 
-## Change the film
+## The film
 
-Replace `public/media/philosykos-journey.mp4`, list the usable stretches in `SHOTS` at the top of `tools/prepare_world.py`, then run:
+`public/media/philosykos-journey.mp4` is the user-provided Magnific export `pikaso-untitled-project-2026-10-05.mp4`, kept as provided. `tools/prepare_film.py` makes the clips from it:
 
 ```sh
-pip install numpy opencv-python-headless onnxruntime
-python3 tools/prepare_world.py --upscaler realesr-general-x4v3.onnx
+pip install numpy opencv-python-headless
+python3 tools/prepare_film.py
 ```
 
-It needs no other tools. The upscaler is optional: it is the BSD-licensed `realesr-general-x4v3` model in ONNX form, it makes the pictures crisper, and it takes about 15 minutes on a 4-core machine. Without it the script takes under a minute. If the subject moves, adjust `LOOK_FIG` and `LOOK_TREE` in `script.js`, which keep it in view on phones, and check the picture numbers used as stills in `index.html`.
+It needs `ffmpeg` and takes about two minutes. It leaves the colours as exported, drops repeated frames, thins out a second in which nothing moves, and repairs one join: the export cross-dissolves from the valley into the orchard, which shows as a double exposure when you stop on it. Those frames are replaced by a camera move built from the film's own footage, in which the orchard rises in front of the valley. The numbers at the top of the script belong to this export; check them again for a new film.
 
-## Media
-
-`philosykos-journey.mp4` is the user-provided Magnific export `pikaso-untitled-project-2026-10-05.mp4`, kept as provided. The key pictures are taken from it and upscaled; the original plays only on the reduced-motion page. The leaves in `leaves.webp` are cut from the user-generated oil paintings `fig-detail.jpg`, `fig-path.jpg` and `fig-close.jpg`.
+The four user-generated oil paintings are kept in `public/media`. One of them, `grove-wide.jpg`, opens the reduced-motion page.
 
 The typeface is GFS Neohellenic by the Greek Font Society, cut down to Latin and renamed under the SIL Open Font License (`public/fonts/OFL.txt`).
 

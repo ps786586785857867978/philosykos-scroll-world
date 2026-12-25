@@ -5,24 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Philosykos: the whole fig tree</title>
     <meta name="description" content="Walk through a painted Mediterranean fig grove, from leaf to fruit to wood, and arrive at Philosykos." />
-    <meta name="theme-color" content="#3b1c2e" />
+    <meta name="theme-color" content="#1f160c" />
     <meta property="og:title" content="Philosykos: the whole fig tree" />
     <meta property="og:description" content="Walk through a painted Mediterranean fig grove, from leaf to fruit to wood, and arrive at Philosykos." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://ps786586785857867978.github.io/philosykos-scroll-world/public/media/world/share.jpg" />
+    <meta property="og:image" content="https://ps786586785857867978.github.io/philosykos-scroll-world/public/media/film/share.jpg" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
 
-    <!-- With motion welcome, the page becomes a place you walk through by scrolling.
+    <!-- With motion welcome, the page becomes a film you walk through by scrolling.
          Otherwise (or if the script cannot load) it stays a page of paintings and text. -->
     <script>
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('walking');
     </script>
     <link rel="preload" as="font" type="font/woff2" href="./public/fonts/grove.woff2" crossorigin />
-    <link rel="preload" as="image" href="./public/media/world/wide-00.webp" media="(prefers-reduced-motion: no-preference) and (min-aspect-ratio: 4001/5000)" />
-    <link rel="preload" as="image" href="./public/media/world/tall-00.webp" media="(prefers-reduced-motion: no-preference) and (max-aspect-ratio: 4/5)" />
+    <link rel="preload" as="image" href="./public/media/film/first-wide.jpg" media="(prefers-reduced-motion: no-preference) and (min-aspect-ratio: 4001/5000)" />
+    <link rel="preload" as="image" href="./public/media/film/first-tall.jpg" media="(prefers-reduced-motion: no-preference) and (max-aspect-ratio: 4/5)" />
     <link rel="stylesheet" href="./styles.css" />
-    <link rel="modulepreload" href="./world.js" />
-    <link rel="modulepreload" href="./painter.js" />
+    <link rel="modulepreload" href="./film.js" />
+    <link rel="modulepreload" href="./player.js" />
     <script type="module" src="./script.js" onerror="document.documentElement.classList.remove('walking')"></script>
   </head>
   <body>
@@ -41,10 +41,10 @@
 
     <div class="stage" aria-hidden="true">
       <picture>
-        <source srcset="./public/media/world/tall-00.webp" media="(max-aspect-ratio: 4/5)" />
-        <img class="first" src="./public/media/world/wide-00.webp" alt="" />
+        <source srcset="./public/media/film/first-tall.jpg" media="(max-aspect-ratio: 4/5)" />
+        <img class="first" src="./public/media/film/first-wide.jpg" alt="" />
       </picture>
-      <canvas></canvas>
+      <div class="motes"></div>
     </div>
 
     <main class="walk">
@@ -59,23 +59,27 @@
       </section>
 
       <section class="beat" id="leaf" tabindex="-1">
-        <img class="still" src="./public/media/world/wide-11.webp" width="2304" height="1296" loading="lazy" alt="Under the canopy: green fig leaves lit from behind, a first fig among them" />
+        <img class="still" src="./public/media/film/leaf.jpg" width="1600" height="900" loading="lazy" alt="Under the canopy: green fig leaves lit from behind, a first fig among them" />
         <div class="words">
           <h2>A green world, held in light.</h2>
-          <p>Follow the path beneath the fig trees. The air is warm, and the fig leaf is fresh, green, sunlit.</p>
+          <p>The air is warm, the leaves still bright. This is the fig leaf in Philosykos: fresh, green, sunlit.</p>
         </div>
       </section>
 
       <section class="beat" id="fruit" tabindex="-1">
-        <img class="still" src="./public/media/fig-detail.jpg" width="1600" height="904" loading="lazy" alt="A ripe green and purple fig hanging from its branch" />
+        <img class="still" src="./public/media/film/fruit.jpg" width="1600" height="900" loading="lazy" alt="A purple fig hanging from its branch beside a sunlit leaf" />
         <div class="words">
           <h2>A fig, still warm from the sun.</h2>
           <p>The fruit gives the grove its milky softness: green at the edge, honeyed at its heart.</p>
         </div>
       </section>
 
+      <div class="beat beat-path" id="path">
+        <div class="words"><p>Follow the path beneath the fig trees.</p></div>
+      </div>
+
       <section class="beat" id="wood" tabindex="-1">
-        <img class="still" src="./public/media/world/wide-35.webp" width="2304" height="1296" loading="lazy" alt="The deeply ridged trunk of an old fig tree above a pale rock" />
+        <img class="still" src="./public/media/film/wood.jpg" width="1600" height="900" loading="lazy" alt="The deeply ridged trunk of an old fig tree above a pale rock" />
         <div class="words">
           <h2>Stay close to the bark.</h2>
           <p>Leaves give way to wood. White cedar, dry and close to the bark, sits at the heart of the eau de parfum.</p>
@@ -83,7 +87,7 @@
       </section>
 
       <section class="beat beat-scent" id="scent" tabindex="-1">
-        <img class="still" src="./public/media/world/wide-58.webp" width="2304" height="1296" loading="lazy" alt="A bottle of Philosykos on a sunlit stone among the roots of the fig tree" />
+        <img class="still" src="./public/media/film/scent.jpg" width="1600" height="900" loading="lazy" alt="A bottle of Philosykos on a sunlit stone among the roots of the fig tree" />
         <div class="words">
           <h2>The whole tree, held in a scent.</h2>
           <p>Philosykos Eau de Parfum, for the days when a place stays with you after you leave it.</p>
