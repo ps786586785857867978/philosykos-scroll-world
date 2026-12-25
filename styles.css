@@ -10,7 +10,7 @@
   --gutter: clamp(20px, 3.4vw, 60px);
   --strip: 66px;
   --safe: env(safe-area-inset-bottom, 0px);
-  --screens: 5.2;         /* script.js sets the real length */
+  --screens: 5.8;         /* script.js sets the real length */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -123,6 +123,9 @@ a { color: inherit; }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
   :root { --strip: 58px; }
   .walking .name { display: none; }
+  /* Wood and Scent stand close together here: Wood's word ends at its tick instead of sitting across it. */
+  .walking .map .stop:nth-last-child(2) { transform: translateX(-100%); justify-content: flex-end; }
+  .walking .stop:nth-last-child(2)::before { left: auto; right: 0; }
   .walking .beat-start h1 { font-size: min(22.5vw, 20vh); line-height: .84; margin-left: -.01em; }
   .walking .beat-scent :is(h2, p) { max-width: 27em; }
   .walking .beat-start h1 span { display: block; }

@@ -1,6 +1,7 @@
 /* The scroll method follows https://github.com/oso95/scroll-world (MIT, (c) 2026 cyw):
-   real filmed clips that meet on consecutive frames, held in memory, with scroll
-   driving time and a short glide between the two. player.js shows the frames. */
+   clips that meet on consecutive frames, held in memory, with scroll driving time and
+   a short glide between the two. The walk itself is one camera move through a grove
+   built in Blender (tools/grove). player.js shows its frames. */
 
 import film from './film.js';
 import { makePlayer } from './player.js';
@@ -10,25 +11,11 @@ const $ = (selector) => document.querySelector(selector);
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (v) => { const x = clamp(v); return x * x * (3 - 2 * x); };
 
-/** Read a value from a sorted list of [x, y] points, straight lines between them. */
-function along(points, x) {
-  let i = 1;
-  while (i < points.length - 1 && points[i][0] < x) i += 1;
-  const [x0, y0] = points[i - 1];
-  const [x1, y1] = points[i];
-  return y0 + (y1 - y0) * clamp((x - x0) / (x1 - x0));
-}
-
-/* What to keep in view when the picture is cropped at the sides (phones):
-   [film frame, horizontal position in the full picture, 0 left to 1 right]. */
-const LOOK = [[0, 0.52], [74, 0.5], [128, 0.53], [150, 0.56], [238, 0.62], [258, 0.67], [290, 0.67], [318, 0.585], [345, 0.5], [415, 0.5]];
-
-const SCREENS = 5.2; // length of the walk in screens of scroll, about 3.3 seconds of film each
+const SCREENS = 5.8; // length of the walk in screens of scroll
 const GLIDE = 84;    // ms the camera takes to catch up with the scroll (0.18 per frame at 60 Hz)
 
 function walk() {
   const stage = $('.stage');
-  const first = $('.first');
   const line = $('.map-line i');
   const motes = $('.motes');
   const stops = [...document.querySelectorAll('.stop')];
@@ -39,7 +26,7 @@ function walk() {
     el,
     id: el.id,
     words: el.querySelector('.words'),
-    at: { start: 0, scent: 1 }[el.id] ?? { ...film.places, path: 196 }[el.id] / lastFrame,
+    at: { start: 0, scent: 1 }[el.id] ?? film.places[el.id],
   }));
 
   root.style.setProperty('--screens', SCREENS);
@@ -69,29 +56,19 @@ function walk() {
   /* ---------- film ---------- */
 
   const player = makePlayer(stage, { upright, wake, lost: becomeStill });
-  const start = { x: upright.matches ? film.clips[0].tallX : 0, w: upright.matches ? film.tallW : 1 };
 
-  /** Which part of a clip's picture to show, as shares of it, and how much of the height to fill. */
+  /** Which part of the picture to show, as shares of it, and how much of the height to fill. */
   function framing(at) {
-    const look = along(LOOK, at * lastFrame);
     const settle = smooth(((at - 1) * SCREENS + 0.95) / 0.6); // the last picture drawing back, upright screens only
     const tall = height - panel * settle;
-    const scale = Math.max(width / 1920, tall / 1080);
-    const w = width / (1920 * scale);
-    const h = tall / (1080 * scale);
-    return (clip) => ({
-      part: [clamp((look - w / 2 - clip.x) / clip.w, 0, 1 - w / clip.w), (1 - h) / 2, w / clip.w, h],
-      fill: tall / height,
-    });
+    const [pw, ph] = upright.matches ? film.tall : film.wide;
+    const scale = Math.max(width / pw, tall / ph);
+    const [w, h] = [width / (pw * scale), tall / (ph * scale)];
+    return { part: [(1 - w) / 2, (1 - h) / 2, w, h], fill: tall / height };
   }
 
   function drawFilm(at) {
-    const see = framing(at);
-    if (!stage.classList.contains('is-live')) {
-      const { part: [x, , w] } = see(start);
-      first.style.objectPosition = `${w < 1 ? (x / (1 - w)) * 100 : 50}% 50%`;
-    }
-    player.draw(Math.round(at * lastFrame), see);
+    player.draw(Math.round(at * lastFrame), framing(at));
   }
 
   /* ---------- words and map ---------- */
@@ -100,8 +77,8 @@ function walk() {
     beats.forEach((beat) => {
       const d = (at - beat.at) * SCREENS; // screens past this beat
       let show = smooth((0.38 - Math.abs(d)) / 0.13); // gone before the next words arrive
-      if (beat.id === 'start') show = smooth((0.4 - d) / 0.2);
-      if (beat.id === 'scent') show = smooth((d + (panel ? 0.42 : 0.6)) / 0.2);
+      if (beat.id === 'start') show = smooth((0.3 - d) / 0.16);
+      if (beat.id === 'scent') show = smooth((d + 0.42) / 0.2);
       if (show === beat.show) return;
       beat.show = show;
       beat.el.style.opacity = show;

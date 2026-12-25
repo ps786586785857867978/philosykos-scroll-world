@@ -1,4 +1,4 @@
-/* Shows any frame of the film at once, forwards or backwards.
+/* Shows any frame of the walk at once, forwards or backwards.
  *
  * Asking a <video> to seek takes several screen refreshes, however fast the machine, and
  * that lag is what makes scrubbed film feel loose. Where the browser allows it (WebCodecs:
@@ -6,20 +6,17 @@
  * where the visitor is heading, and draws them on a canvas. Elsewhere it falls back to
  * video elements, seeking one step at a time.
  *
- * Every frame shown is a frame of the film. Nothing is blended or invented. */
+ * Every frame shown is a rendered frame of the walk. Nothing is blended in the browser. */
 
 import film from './film.js';
 
 const address = (name) => `./public/media/film/${name}?v=${film.version}`;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/** The film as clips: { name, from, to, x, w }, where x and w say which part of the picture it holds. */
-function clipsFor(upright) {
-  return film.clips.map((c, i) => (upright
-    ? { name: `tall-${i + 1}.mp4`, from: c.from, to: c.to, x: c.tallX, w: film.tallW }
-    : { name: `wide-${i + 1}.mp4`, from: c.from, to: c.to, x: 0, w: 1 }));
-}
-const lightClip = () => ({ name: 'light.mp4', from: 0, to: film.frames, x: 0, w: 1 });
+/** The walk as clips: { name, from, to }. Upright screens have a film of their own. */
+const kind = (upright) => (upright ? 'tall' : 'wide');
+const clipsFor = (upright) => film.clips.map((c, i) => ({ name: `${kind(upright)}-${i + 1}.mp4`, from: c.from, to: c.to }));
+const lightClip = (upright) => ({ name: `${kind(upright)}-light.mp4`, from: 0, to: film.frames });
 
 /** Fetch the first sharp clip, then the light copy of everything, then the rest, nearest first. */
 async function fetchAll(player, take) {
@@ -36,7 +33,7 @@ async function fetchAll(player, take) {
       const reply = await fetch(address(next.name));
       if (!reply.ok) throw new Error(`${next.name}: ${reply.status}`);
       const data = await reply.arrayBuffer();
-      if (mine === player.round || next === player.light) await take(next, data);
+      if (mine === player.round) await take(next, data);
     } catch (error) { console.warn(error); failures += 1; }
   }
   if (failures && !player.light.ready && !player.sharp.some((c) => c.ready)) throw new Error('no film');
@@ -93,7 +90,7 @@ function makeReel(stage, { upright, wake, giveUp }) {
   const canvas = document.createElement('canvas');
   stage.querySelector('picture').after(canvas);
   const paint = canvas.getContext('2d', { alpha: false });
-  const player = { frame: 0, round: 0, sharp: clipsFor(upright.matches), light: lightClip() };
+  const player = { frame: 0, round: 0, sharp: clipsFor(upright.matches), light: lightClip(upright.matches) };
   const KEEP = upright.matches ? 22 : 30; // decoded frames held ready
   const ready = new Map();                // `${clip name} ${frame}` -> { clip, frame, image }
   const coming = new Set();
@@ -197,6 +194,7 @@ function makeReel(stage, { upright, wake, giveUp }) {
     turn() {
       player.round += 1;
       player.sharp = clipsFor(upright.matches);
+      player.light = lightClip(upright.matches);
       this.load().catch(() => {});
       wake();
     },
@@ -207,7 +205,7 @@ function makeReel(stage, { upright, wake, giveUp }) {
       paint.imageSmoothingQuality = 'medium';
       shown = '';
     },
-    /** Draw a frame through `see(clip)`, which gives the part to show as [x, y, w, h] shares, and the height to fill. */
+    /** Draw a frame. `see` gives the part to show as [x, y, w, h] shares, and the share of the height to fill. */
     draw(frame, see) {
       const now = performance.now();
       const passed = clamp(now - last, 8, 100);
@@ -227,7 +225,7 @@ function makeReel(stage, { upright, wake, giveUp }) {
         });
       }
       if (!use) return false;
-      const { part: [x, y, w, h], fill } = see(use.clip);
+      const { part: [x, y, w, h], fill } = see;
       const picture = `${id(use.clip, use.frame)} ${x.toFixed(4)} ${fill.toFixed(3)}`;
       if (picture !== shown) {
         const { width: iw, height: ih } = use.image;
@@ -246,7 +244,7 @@ function makeReel(stage, { upright, wake, giveUp }) {
 /* ---------- video elements, for browsers without WebCodecs ---------- */
 
 function makeTapes(stage, { upright, wake }) {
-  const player = { frame: 0, round: 0, sharp: clipsFor(upright.matches), light: lightClip() };
+  const player = { frame: 0, round: 0, sharp: clipsFor(upright.matches), light: lightClip(upright.matches) };
   let front = null;
   let touched = false;
 
@@ -288,8 +286,9 @@ function makeTapes(stage, { upright, wake }) {
     },
     turn() {
       player.round += 1;
-      player.sharp.forEach(drop);
+      [player.light, ...player.sharp].forEach(drop);
       player.sharp = clipsFor(upright.matches);
+      player.light = lightClip(upright.matches);
       this.load().catch(() => {});
       wake();
     },
@@ -309,9 +308,7 @@ function makeTapes(stage, { upright, wake }) {
       }
       [clip, front].forEach((c) => {
         if (!c) return;
-        const { part: [x, , w], fill } = see(c);
-        c.video.style.height = `${fill * 100}%`;
-        c.video.style.objectPosition = `${w < 1 ? (x / (1 - w)) * 100 : 50}% 50%`;
+        c.video.style.height = `${see.fill * 100}%`;
       });
       return Boolean(front);
     },
