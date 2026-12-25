@@ -7,35 +7,42 @@
 
 ## Story map
 
-| Beat | Visual moment | On-page copy | Scroll position |
+The film fills the screen from the first pixel to the last. There is no separate opening page and nothing after the bottle.
+
+| Place | Visual moment | On-page copy | Share of the scroll |
 | --- | --- | --- | --- |
-| 01 · The grove | Sunlit path and wide fig grove | “A green world, held in light.” | Opening of the exported film |
-| 02 · The fruit | Close fig and leaves | “A fig, still warm from the sun.” | First transition / fig passage |
-| 03 · The tree | Branches, bark and descent | “Stay close to the bark.” | Middle connector; coconut remains a visual cue only |
-| 04 · The scent | Perfume reveal | “The whole tree, held in a scent.” | Final transition and bottle reveal |
+| Start | The whole tree on its hillside | “The whole fig tree” | 0% |
+| Leaf | Under the canopy, first fig in sight | “A green world, held in light.” | 12% |
+| Fruit | Close fig and leaf | “A fig, still warm from the sun.” | 25% |
+| (passing) | Running between the rows of trees | “Follow the path beneath the fig trees.” | 46% |
+| Wood | Slow descent along the old trunk | “Stay close to the bark.” The coconut remains a visual cue only | 69% |
+| Scent | The bottle on its stone | “The whole tree, held in a scent.” | 100% |
+
+Leaf, fruit and wood are also the notes of the perfume, so the former “Not only the fruit” notes section now lives inside the walk, each note shown where you can see it.
 
 The word “coconut” is not presented as an official Eau de Parfum note. Diptyque describes Philosykos through the fig tree, its leaves, fruit and wood, and notes white cedar in the Eau de Parfum. The coconut in the supplied video is treated as a visual/sensory cue, not a product claim.
 
 ## Visual direction
 
-- **Palette:** Deep olive-black, warm parchment, sunlit cream, muted leaf green and bark brown.
+- **Palette:** Sampled from the painting. Fig skin (`#3b1c2e`) for the navigation strip and shade, evening-sky cream (`#fbefd4`) for words. The greens and golds belong to the film alone.
 - **Light:** Late-summer Mediterranean sun, softly diffused through a dense canopy.
 - **Materials:** Oil-painted foliage, dry limestone, deeply textured bark, glass and paper.
-- **Typography:** High-contrast editorial serif for image-led headlines; restrained sans-serif for navigation and small labels.
+- **Typography:** One family, GFS Neohellenic, from the Greek Font Society: a Greek typeface for a scent remembered from Mount Pelion. Even strokes stay readable over moving paint. Nothing smaller than about 16 px.
 - **Camera:** One forward journey through the grove, then a descent along the trunk toward the bottle. Scroll scrubs the supplied export in either direction.
-- **Mood:** Quiet, botanical, tactile and slightly archival. The interface behaves like a small field journal rather than a conventional product grid.
-- **Text treatment:** All copy is HTML layered over the video, never baked into footage.
+- **Mood:** Quiet, botanical and tactile. The only interface is one strip along the bottom that works as a map of the walk.
+- **Text treatment:** All copy is HTML layered over the video, never baked into footage. Words always sit on the ground at the bottom left, and shade falls behind them only while they are there. On upright phones the last scene gives them a solid panel so they never cover the bottle.
 
 ## Technical plan
 
 - **Stack:** Static HTML, CSS and vanilla JavaScript; no framework or build step.
-- **Playback:** A single local MP4 is paused and sought to `duration × scrollProgress`. `requestAnimationFrame` coalesces scroll updates; chapter copy and progress follow the same normalized position. The browser’s native video seek handles backward movement.
-- **Media loading:** Local MP4, `preload="auto"`, a compressed still poster behind the video, and a chapter image sequence for still-only contexts. Keep a poster visible until the video has decoded a frame; handle media errors by retaining the still page.
-- **Connected-scene workflow:** The supplied final export is used as delivered. Browser media inspection confirms a 1920 × 1080 H.264 video stream, 30 fps and a 19.48-second duration. The film decodes in Chrome, and manual forward/backward scroll checks confirmed timeline seeking. Frame-by-frame join inspection remains a separate visual-quality check.
-- **Target resolution:** 1920 × 1080 landscape master, shown with `object-fit: cover` in a responsive 16:9 stage. On phones, the same landscape film is art-directed inside a taller viewport; chapter copy moves low on the frame.
-- **Reduced motion:** Show still illustrations for the chapter beats, do not seek video while scrolling, and offer a clearly labeled, user-initiated play button.
-- **Accessibility:** Semantic sections, visible keyboard focus, skip link, descriptive video label, chapter buttons with accessible names, and no scroll hijacking.
-- **Performance:** Keep the video as the only long-form motion asset. Stills are resized JPEG derivatives. Avoid competing autoplay media and sound.
+- **Playback:** The export is prepared for scrubbing by `tools/prepare_film.py` and left untouched itself. Repeated frames are dropped (the export held 24 fps footage in a 30 fps file, so every fifth frame was a copy), the black edge is trimmed, and clips are encoded with a keyframe every 4 frames instead of every 150.
+- **Pacing:** Scroll is mapped to the film by measured movement, not by time. Still passages take less scroll, fast ones take more, and each place gets extra distance for reading. The camera always moves when the visitor scrolls.
+- **Scroll:** Native scrolling, with no snapping and no scroll hijacking. The film follows with about a tenth of a second of easing. Only one seek is in flight at a time.
+- **Media loading:** The exact first frame shows at once, then a small copy of the whole film, then sharp clips, nearest first. Clips are fetched whole, so scrubbing does not depend on the network or on server range support.
+- **Navigation:** Leaf, Fruit, Wood and Scent stand on the strip at their true positions in the walk. Choosing one travels there through the film; any scroll, tap or key press takes over at once.
+- **Phones:** Upright screens get their own crop, with the framing following the subject.
+- **Reduced motion:** A page of paintings and text, with a button to play the film. The same page appears without JavaScript or if the film cannot load.
+- **Accessibility:** Semantic sections, visible keyboard focus, skip link, real links for navigation. Words are checked against the painting behind them at WCAG AA contrast.
 
 ## Reference study
 
@@ -58,9 +65,9 @@ Reviewed 5 October 2026. These references informed pacing, scene continuity and 
 
 ## Generation and transition note
 
-The Magnific video was treated as a finished user-authored export. The transition was iterated in Magnific: early attempts barely changed the scene or mismatched at the join; later attempts were adjusted for the descending camera, coconut rolling down the trunk and bottle reveal. The user approved the final stitched editor export for this site. The web implementation does not regenerate or alter its frames. The four page chapter positions are mapped onto the delivered timeline.
+The Magnific video was treated as a finished user-authored export. The transition was iterated in Magnific: early attempts barely changed the scene or mismatched at the join; later attempts were adjusted for the descending camera, coconut rolling down the trunk and bottle reveal. The user approved the final stitched editor export for this site. The web version re-encodes the export for scrubbing but does not regenerate its imagery.
 
-Browser review confirmed that the export decodes and that forward/backward scrolling changes the video time and chapter copy. Representative frames showed grove, valley, trunk and bottle beats; every frame at each clip join was not inspected, so a no-pop seam check remains incomplete. For a later media revision, compare each clip’s last frame with the next clip’s first frame before assembly; prompt text alone cannot guarantee a pixel-identical join.
+For a later media revision, compare each clip’s last frame with the next clip’s first frame before assembly; prompt text alone cannot guarantee a pixel-identical join.
 
 
 ## Magnific MCP notes

@@ -2,117 +2,100 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#171a13" />
-    <meta name="description" content="A scroll-led portrait of the Mediterranean fig tree, told through the world of Philosykos." />
-    <title>Philosykos — The whole fig tree</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Philosykos: the whole fig tree</title>
+    <meta name="description" content="Walk through a painted Mediterranean fig grove, from leaf to fruit to wood, and arrive at Philosykos." />
+    <meta name="theme-color" content="#3b1c2e" />
+    <meta property="og:title" content="Philosykos: the whole fig tree" />
+    <meta property="og:description" content="Walk through a painted Mediterranean fig grove, from leaf to fruit to wood, and arrive at Philosykos." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ps786586785857867978.github.io/philosykos-scroll-world/public/media/film/share.jpg" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="preload" as="image" href="./public/media/grove-wide.jpg" />
+
+    <!-- With motion welcome, the page becomes a film you walk through by scrolling.
+         Otherwise (or if the script cannot load) it stays a page of paintings and text. -->
+    <script>
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('walking');
+    </script>
+    <link rel="preload" as="font" type="font/woff2" href="./public/fonts/grove.woff2" crossorigin />
+    <link rel="preload" as="image" href="./public/media/film/first-wide.jpg" media="(prefers-reduced-motion: no-preference) and (min-aspect-ratio: 4001/5000)" />
+    <link rel="preload" as="image" href="./public/media/film/first-tall.jpg" media="(prefers-reduced-motion: no-preference) and (max-aspect-ratio: 4/5)" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="modulepreload" href="./film.js" />
+    <script type="module" src="./script.js" onerror="document.documentElement.classList.remove('walking')"></script>
   </head>
   <body>
-    <a class="skip-link" href="#story">Skip to the story</a>
-    <header class="topbar">
-      <a class="wordmark" href="#top" aria-label="Philosykos, return to start">
-        <span class="wordmark-mark" aria-hidden="true">D</span>
-        <span>diptyque</span>
-      </a>
-      <span class="edition">A digital field note <span>·</span> No. 01</span>
-      <a class="top-link" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noreferrer">Discover the fragrance <span aria-hidden="true">↗</span></a>
-    </header>
+    <a class="skip" href="#scent">Skip to the perfume</a>
 
-    <main id="top">
-      <section class="opening" aria-labelledby="opening-title">
-        <div class="opening-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> A scent, rooted in place</p>
-          <h1 id="opening-title">The whole<br /><em>fig tree.</em></h1>
-          <p class="opening-intro">A slow passage through leaf, fruit and sun-warmed wood — and into Philosykos.</p>
-          <a class="begin-link" href="#story"><span class="begin-icon" aria-hidden="true">↓</span> Begin the walk</a>
-        </div>
-        <div class="opening-image" role="img" aria-label="An oil-painted Mediterranean fig grove in late summer">
-          <span class="image-caption">Mount Pelion, in memory</span>
-          <span class="image-index">39° 20′ N&nbsp;&nbsp; 23° 09′ E</span>
-        </div>
-        <div class="opening-foot"><span>SCROLL TO MOVE THROUGH THE GROVE</span><span>01 — 04</span></div>
-      </section>
+    <nav class="strip" aria-label="Places in the grove">
+      <div class="map">
+        <span class="map-line" aria-hidden="true"><i></i></span>
+        <a class="name" href="#start">Philosykos</a>
+        <a class="stop" href="#leaf">Leaf</a>
+        <a class="stop" href="#fruit">Fruit</a>
+        <a class="stop" href="#wood">Wood</a>
+        <a class="stop" href="#scent">Scent</a>
+      </div>
+    </nav>
 
-      <section class="story" id="story" aria-label="The Philosykos story">
-        <div class="story-sticky">
-          <div class="film-frame">
-            <img class="film-poster" src="./public/media/grove-wide.jpg" alt="" aria-hidden="true" />
-            <video id="journey" class="journey-video" muted playsinline preload="auto" poster="./public/media/grove-wide.jpg" aria-label="A continuous painted journey from fig grove to Philosykos perfume">
-              <source src="./public/media/philosykos-journey.mp4" type="video/mp4" />
-            </video>
-            <div class="film-shade" aria-hidden="true"></div>
-            <div class="film-topline"><span>PHILOSYKOS</span><span>AN OLFACTORY LANDSCAPE</span></div>
-            <div class="chapter-copy" aria-live="polite" aria-atomic="true">
-              <p class="chapter-count" id="chapter-count">01 <span>/ 04</span></p>
-              <p class="chapter-kicker" id="chapter-kicker">The grove</p>
-              <h2 id="chapter-title">A green world,<br /><em>held in light.</em></h2>
-              <p class="chapter-body" id="chapter-body">Follow the path beneath the fig trees. The air is warm, the leaves still bright.</p>
-            </div>
-            <div class="film-footer">
-              <span class="film-note" id="film-note">LEAF · FRUIT · WOOD</span>
-              <div class="scrub-readout" aria-label="Story progress">
-                <span class="readout-time" id="readout-time">00:00</span>
-                <div class="progress-track"><span id="progress-fill"></span></div>
-                <span class="readout-time" id="duration-time">—:—</span>
-              </div>
-              <span class="film-credit">A STUDY IN GREEN</span>
-            </div>
-          </div>
-          <nav class="chapter-nav" aria-label="Story chapters">
-            <button class="chapter-dot is-active" type="button" data-chapter="0" aria-label="Go to chapter 1: The grove" aria-current="step"><span>01</span></button>
-            <span class="nav-stem" aria-hidden="true"></span>
-            <button class="chapter-dot" type="button" data-chapter="1" aria-label="Go to chapter 2: The fruit"><span>02</span></button>
-            <span class="nav-stem" aria-hidden="true"></span>
-            <button class="chapter-dot" type="button" data-chapter="2" aria-label="Go to chapter 3: The tree"><span>03</span></button>
-            <span class="nav-stem" aria-hidden="true"></span>
-            <button class="chapter-dot" type="button" data-chapter="3" aria-label="Go to chapter 4: The scent"><span>04</span></button>
-          </nav>
-        </div>
+    <div class="stage" aria-hidden="true">
+      <picture>
+        <source srcset="./public/media/film/first-tall.jpg" media="(max-aspect-ratio: 4/5)" />
+        <img class="first" src="./public/media/film/first-wide.jpg" alt="" />
+      </picture>
+    </div>
 
-      </section>
-
-      <section class="notes" aria-labelledby="notes-title">
-        <div class="notes-heading">
-          <p class="eyebrow"><span class="eyebrow-line"></span> The impression</p>
-          <h2 id="notes-title">Not only the fruit.<br /><em>The tree entire.</em></h2>
-          <p>Philosykos gathers the fig in all its changing textures: green leaf, milky fruit and the quiet strength of wood.</p>
-        </div>
-        <div class="note-list">
-          <article class="note-item">
-            <span class="note-number">01</span>
-            <div><h3>Fig leaf</h3><p>Fresh, green, sunlit</p></div>
-            <span class="note-mark mark-leaf" aria-hidden="true">✳</span>
-          </article>
-          <article class="note-item">
-            <span class="note-number">02</span>
-            <div><h3>Fig fruit</h3><p>Milky, soft, almost wild</p></div>
-            <span class="note-mark mark-fruit" aria-hidden="true">◉</span>
-          </article>
-          <article class="note-item">
-            <span class="note-number">03</span>
-            <div><h3>White cedar</h3><p>Dry, close to the bark</p></div>
-            <span class="note-mark mark-wood" aria-hidden="true">⌁</span>
-          </article>
-          <p class="note-source">The eau de parfum places white cedar and the woody strength of the tree at the heart of its portrait.</p>
+    <main class="walk">
+      <section class="beat beat-start" id="start" tabindex="-1">
+        <img class="still" src="./public/media/grove-wide.jpg" width="1600" height="904" loading="lazy" alt="A path of pale stones leading to a broad fig tree, with blue hills behind" />
+        <div class="words">
+          <h1><span>The whole</span> <span>fig tree</span></h1>
+          <p>A slow passage through leaf, fruit and <span class="whole">sun-warmed</span> wood, and into Philosykos.</p>
+          <p class="cue">Scroll to walk in</p>
+          <button class="play" type="button" hidden>Play the film</button>
         </div>
       </section>
 
-      <section class="ending" aria-labelledby="ending-title">
-        <div class="ending-art" role="img" aria-label="A fig hanging below a branch in a painted grove"></div>
-        <div class="ending-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> The memory, kept</p>
-          <h2 id="ending-title">Philosykos<br /><em>Eau de Parfum</em></h2>
-          <p>For the days when a place stays with you after you leave it.</p>
-          <a class="product-link" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noreferrer">Explore Philosykos <span aria-hidden="true">↗</span></a>
+      <section class="beat" id="leaf" tabindex="-1">
+        <img class="still" src="./public/media/film/leaf.jpg" width="1600" height="900" loading="lazy" alt="Under the canopy: green fig leaves lit from behind, a first fig among them" />
+        <div class="words">
+          <h2>A green world, held in light.</h2>
+          <p>The air is warm, the leaves still bright. This is the fig leaf in Philosykos: fresh, green, sunlit.</p>
         </div>
-        <div class="ending-foot"><span>THE WHOLE FIG TREE, IN A BOTTLE</span><a href="#top">RETURN TO THE BEGINNING ↑</a></div>
+      </section>
+
+      <section class="beat" id="fruit" tabindex="-1">
+        <img class="still" src="./public/media/fig-detail.jpg" width="1600" height="904" loading="lazy" alt="A ripe green and purple fig hanging from its branch" />
+        <div class="words">
+          <h2>A fig, still warm from the sun.</h2>
+          <p>The fruit gives the grove its milky softness: green at the edge, honeyed at its heart.</p>
+        </div>
+      </section>
+
+      <div class="beat beat-path" id="path">
+        <div class="words"><p>Follow the path beneath the fig trees.</p></div>
+      </div>
+
+      <section class="beat" id="wood" tabindex="-1">
+        <img class="still" src="./public/media/film/wood.jpg" width="1600" height="900" loading="lazy" alt="The deeply ridged trunk of an old fig tree above a pale rock" />
+        <div class="words">
+          <h2>Stay close to the bark.</h2>
+          <p>Leaves give way to wood. White cedar, dry and close to the bark, sits at the heart of the eau de parfum.</p>
+        </div>
+      </section>
+
+      <section class="beat beat-scent" id="scent" tabindex="-1">
+        <img class="still" src="./public/media/film/scent.jpg" width="1600" height="900" loading="lazy" alt="A bottle of Philosykos on a sunlit stone among the roots of the fig tree" />
+        <div class="words">
+          <h2>The whole tree, held in a scent.</h2>
+          <p>Philosykos Eau de Parfum, for the days when a place stays with you after you leave it.</p>
+          <p class="ways">
+            <a class="buy" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noreferrer">See it at Diptyque</a>
+            <a class="again" href="#start">Walk back to the start</a>
+          </p>
+          <p class="note">A student-made digital study</p>
+        </div>
       </section>
     </main>
-    <footer class="site-footer"><span>A student-made digital study</span><span>Diptyque · Philosykos</span></footer>
-    <button class="motion-play" id="motion-play" type="button" hidden>Play the journey <span aria-hidden="true">▶</span></button>
-    <script src="./script.js" defer></script>
   </body>
 </html>
