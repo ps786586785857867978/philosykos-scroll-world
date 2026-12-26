@@ -1,8 +1,10 @@
 """Supersample, soften background at the macro focus pull and grade one frame at a time."""
 from pathlib import Path
-import cv2 as cv,numpy as np,sys
+import cv2 as cv,numpy as np,sys,os
+from route import timing
+clock=timing()
 cv.setNumThreads(3)
-out=Path('cine')
+out=Path('portrait' if os.getenv('PORTRAIT') else 'cine')
 out.mkdir(exist_ok=True)
 def ease(a,b,x):
     t=min(1.,max(0.,(x-a)/(b-a)))
@@ -11,17 +13,17 @@ def grade(im,i):
     im=cv.resize(im,(1600,900),interpolation=cv.INTER_AREA)
     im=cv.GaussianBlur(im,(3,3),.56)
     pic=cv.cvtColor(im,cv.COLOR_RGBA2BGR)
-    if i>540:
+    if clock[i]>544:
         # Use the per-pixel focus pass so the trees blur behind the glass.
-        t=ease(540,603,i)
+        t=ease(544,609,clock[i])
         matte=im[:,:,3].copy()
         half=cv.resize(im,(400,225),interpolation=cv.INTER_AREA).astype('f')
         a=half[:,:,3:]/255.
         half[:,:,:3]*=a
-        half=cv.GaussianBlur(half,(0,0),.55+4*t)
+        half=cv.GaussianBlur(half,(0,0),.40+3.26*t)
         b=np.uint8(np.clip(half[:,:,:3]*255/np.maximum(half[:,:,3:],.3),0,255))
         blur=cv.cvtColor(cv.resize(b,(1600,900)),cv.COLOR_RGB2BGR)
-        mask=cv.cvtColor(cv.convertScaleAbs(matte,alpha=min(1,t*3)),cv.COLOR_GRAY2BGR)
+        mask=cv.cvtColor(cv.convertScaleAbs(matte,alpha=min(1,t*6)),cv.COLOR_GRAY2BGR)
         pic=cv.add(cv.multiply(blur,mask,scale=1/255),cv.multiply(pic,255-mask,scale=1/255))
     # Broad glow driven only by sunlit areas, with a fixed exposure throughout the walk.
     low=cv.resize(pic,(160,90),interpolation=cv.INTER_AREA)

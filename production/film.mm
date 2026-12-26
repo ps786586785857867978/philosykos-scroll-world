@@ -70,7 +70,7 @@ Pipeline pipeline(NSString* v,NSString* frag,int samples){
 void draw(Encoder e,float* cam,int pass){
     for(auto& m:meshes){
         auto &g=m.g;
-        if(pass && g.reach<=39 && g.radius<1.6f)continue;
+        if(pass && g.reach<=52 && g.radius<1.6f)continue;
         [e setVertexBuffer:m.v offset:0 atIndex:0];
         [e setVertexBuffer:m.loc offset:0 atIndex:1];
         int n=g.n;
@@ -102,7 +102,7 @@ int main(int argc,char **argv){@autoreleasepool{
     library=[gpu newLibraryWithSource:src options:nil error:&err];
     if(!library){NSLog(@"%@",err);return 1;}
     auto sky=pipeline(@"skyV",@"skyF",ms),scene=pipeline(@"worldV",@"worldF",ms),shadow=pipeline(@"depthV",nil,1);
-    readWorld("trip/land.bin");readWorld("trip/flowers.bin");
+    readWorld("trip/land.bin");readWorld("trip/flowers.bin");readWorld("trip/edge.bin");
     Texture map=load("trip/atlas.bin",1024,1024,true),env=load("trip/sky.bin",4096,2048),plate=load("trip/macro.bin",1600,900);
     auto zState=[MTLDepthStencilDescriptor new];
     zState.depthCompareFunction=MTLCompareFunctionLess;zState.depthWriteEnabled=YES;
@@ -119,15 +119,17 @@ int main(int argc,char **argv){@autoreleasepool{
         if(cmd.error){NSLog(@"%@",cmd.error);return 1;}
     }
     Texture depth=target(w,h,ms,true),color=target(w,h,ms,false),out=ms==1?color:target(w,h,1,false);
-    FILE *file=fopen("trip/camera.bin","rb");
-    float path[720][16],motion[47][16];
+    FILE *file=fopen(getenv("PORTRAIT")?"trip/vertical.bin":"trip/camera.bin","rb");
+    float path[900][16],motion[47][16],projection[16];
+    FILE *calibration=fopen("trip/projection.bin","rb");
+    if(!calibration||fread(projection,sizeof(projection),1,calibration)!=1)return 4;
     FILE* shell=fopen("trip/shell.bin","rb");
     if(!shell||fread(motion,sizeof(motion),1,shell)!=1)return 3;
     if(!file||fread(path,sizeof(path),1,file)!=1)return 2;
     vector<unsigned char> pixels(w*h*4);
     auto start=chrono::steady_clock::now();
     for(int i=atoi(argv[4]);i<=atoi(argv[5]);i+=atoi(argv[6])){@autoreleasepool{
-        if(i<0||i>719)return 3;
+        if(i<0||i>899)return 3;
         float *cam=path[i];cam[7]=float(i);
         auto r=[MTLRenderPassDescriptor renderPassDescriptor];
         r.depthAttachment.texture=depth;r.depthAttachment.loadAction=MTLLoadActionClear;r.depthAttachment.clearDepth=1;
@@ -137,10 +139,10 @@ int main(int argc,char **argv){@autoreleasepool{
         if(ms!=1)c.resolveTexture=out;
         auto cmd=[queueGPU commandBuffer];auto e=[cmd renderCommandEncoderWithDescriptor:r];
         [e setVertexBytes:cam length:64 atIndex:2];[e setFragmentBytes:cam length:64 atIndex:2];
-        int k=clamp(i-663,0,46);
+        int k=clamp(i-816,0,46);
         [e setVertexBytes:motion[k] length:64 atIndex:4];
         [e setFragmentBytes:motion[k] length:64 atIndex:4];
-        [e setFragmentBytes:path[600] length:64 atIndex:3];
+        [e setFragmentBytes:projection length:64 atIndex:3];
         [e setFragmentTexture:map atIndex:0];[e setFragmentTexture:env atIndex:1];
         [e setFragmentTexture:maps[0] atIndex:2];[e setFragmentTexture:maps[1] atIndex:3];
         [e setFragmentTexture:plate atIndex:4];

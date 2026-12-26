@@ -1,15 +1,15 @@
-"""Encode four independently downloadable sections from a single uninterrupted 720-frame take."""
+"""Encode four independently downloadable sections from a single uninterrupted 900-frame take."""
 from pathlib import Path
 import cv2 as cv,numpy as np,sys,json,subprocess as sp,os
 from route import STOPS,spline
 out=Path(os.environ.get('MOVIES',Path(__file__).resolve().parents[1]/'public'/'grove'))
 out.mkdir(exist_ok=True,parents=True)
 cv.setNumThreads(2)
-# In a portrait crop, lead from the figs to the lane and follow the shell before revealing the label.
-centers=spline([(0,.258),(10,.257),(36,.472),(68,.517),(108,.474),(160,.504),(204,.47),
-                (248,.485),(290,.51),(320,.511),(388,.50),(450,.51),(480,.543),
-                (515,.508),(552,.50),(573,.48),(600,.366),(638,.26),
-                (667,.222),(681,.224),(708,.479),(719,.479)],np.arange(720)).ravel()
+# Track the trunk and path. In the last approach, use a second lens on the same camera.
+centers=spline([(0,.576),(42,.548),(83,.497),(158,.484),(218,.506),(268,.488),
+                (316,.494),(391,.504),(490,.505),(569,.508),(632,.541),
+                (678,.516),(710,.491),(748,.509),(777,.513),(810,.471),
+                (835,.429),(855,.446),(888,.48),(899,.48)],np.arange(900)).ravel()
 def pipe(name,w,crf):
     return sp.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{w}x900','-r','30','-i','-','-an','-vcodec','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf',str(crf),'-g','6','-keyint_min','6','-sc_threshold','0','-bf','0','-movflags','+faststart',str(out/name)],stdin=sp.PIPE)
 def index(name):
@@ -31,7 +31,8 @@ def leg(i):
     for f in range(start,end+1):
         im=cv.imread(f'cine/{f:04d}.jpg')
         x=np.clip(centers[f]*1600,360,1240)
-        small=cv.getRectSubPix(im,(720,900),(x-.5,449.5))
+        vertical=cv.imread(f'portrait/{f:04d}.jpg') if f>=700 else im
+        small=cv.getRectSubPix(vertical,(720,900),(x-.5,449.5))
         if f in (start,end):
             num=STOPS.index(f)+1
             for suffix,data in [('',im),('-p',small)]:

@@ -9,17 +9,17 @@
 
 | Stop | Frame | View |
 | --- | ---: | --- |
-| First tree | 0 | Three ripe figs frame the sunlit path. |
-| The hill | 160 | A view across the valley introduces the scent of green leaves. |
-| Orchard | 320 | The path enters the rows of trees. The text describes milky sap. |
-| Old tree | 480 | The old trunk in the clearing brings the woody note into focus. |
-| Bottle | 719 | A coconut rolls away across the stone, leaving the perfume and figs in the final composition. |
+| First tree | 0 | A mature fig tree arches over the sunlit path. |
+| The hill | 218 | A view across the valley introduces the scent of green leaves. |
+| Orchard | 391 | The path enters the rows of trees. The text describes milky sap. |
+| Old tree | 632 | The old trunk in the clearing brings the woody note into focus. |
+| Bottle | 899 | A coconut rolls in from behind a small rock and comes to rest beside the perfume and figs. |
 
 ## Creative and technical approach
 
 A low evening sun, warm stone, olive foliage and violet fruit carry the visitor from a meadow to a still life. Cream Cormorant Garamond headings sit over the scenery. Small DM Sans labels identify controls. The visitor can pause on any frame. The final product link stays with the bottle. Coconut is a visual cue and is not included in the list of fragrance notes.
 
-The five Blender locations share one new, permanently planted hillside. The camera starts under a branch, climbs above the tall grass and crests the hill. It descends between two rows of fig trees, emerges into a clearing and follows the old tree down to the perfume. The camera keeps moving as the scanned coconut rolls across the stone. The desktop and portrait edits share one timeline. See the [production guide](../production/README.md).
+The five Blender locations share one new, permanently planted hillside. The camera starts under a broad canopy, climbs above the tall grass and crests the hill. It descends between two rows of fig trees, emerges into a clearing and follows the old tree down to the perfume. The trail curves around an outcrop at the roots. A gradual focus change isolates the bottle and the fruit as the coconut arrives. The desktop and portrait edits share one timeline. See the [production guide](../production/README.md).
 
 Native scrolling controls the camera in both directions. The web player holds the last decoded frame during a seek. Chapter links travel along the path and manual input immediately takes over. A reduced-motion preference switches the walk to five stills.
 

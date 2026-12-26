@@ -48,6 +48,13 @@ vertex Out worldV(uint vi [[vertex_id]],uint ii [[instance_id]],device V *a [[bu
         p=float3(dot(roll[0],P),dot(roll[1],P),dot(roll[2],P));
         v.n.xyz=float3(dot(roll[0],N),dot(roll[1],N),dot(roll[2],N));
     }
+    // Only meadow detail thins in the distance. All stones, trees and props
+    // are permanent, with visibility resolved by projection and the depth test.
+    if(v.p.w>=6 && v.p.w<=10 || v.p.w==13){
+        float reach=b.q.w>0.?51.:-b.q.w;
+        float fade=smoothstep(reach*.56,reach-.5,distance(c.eye.xy,b.p.xy));
+        p.z-=fade*max(0.,p.z-b.p.z+.04);
+    }
     float3 d=p-c.eye.xyz;
     float z=dot(d,c.f.xyz);
     float4 projected=float4(dot(d,c.r.xyz)*c.eye.w/18.,dot(d,c.u.xyz)*c.eye.w/10.125,z*1.00013-.025,z);
@@ -100,29 +107,40 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
         ao=(.71+.29*ambient)*(.89+.11*n.z);
         wrap=.29+.42*directional;
         albedo*=float3(1.08,1.10,.88)*(.98+o.variation.x*.062);
-        if(c.r.w<34 && p.y<1.1){ao=1.;wrap=.26;lit=.72;}
+
     }
     if(m==4){
         albedo*=float3(.88,.81,1.09);
-        if(p.y<1.1){ao=1.04;lit=.47;diff=.12+max(0.,dot(n,float3(-.6,-.6,.53)));}
+
     }
-    if(m==5||m==11){ao*=1.08;albedo*=1.13;}
+    if(m==5||m==11){ao*=1.18;albedo*=1.19;}
+    if(m==0 || m==5 || m==8)ao*=1.-.39*exp(-dot(p.xy-float2(-.83,95.42),p.xy-float2(-.83,95.42))*1.54);
     if(m==6){albedo*=float3(1.07,.77,.66);diff=.37+.6*abs(ndl);wrap=.3;ao=1.;}
     if(m==7){albedo=float3(.82,.625,.30);wrap=.4;diff=.63;}
     if(m==8){
         float q=o.variation.x;
         float topness=saturate(o.t.z);
         albedo=mix(float3(.33,.384,.122),float3(.736,.544,.264),saturate(q+o.t.w-.33));
-        albedo*=.78+.4*o.variation.y;
+        albedo*=.78+.4*max(.35,o.variation.y);
         ao*=.54+.65*topness;
         diff=.33+abs(ndl)*.38;
         wrap=.56*topness;
     }
-    if(m==9){albedo=float3(.49,.39,.66);diff=.6;}
+    if(m==9){albedo=float3(.46,.35,.60)*(.77+.27*o.variation.x+.14*abs(n.z));diff=.23+.47*abs(ndl);wrap=.17;}
     if(m==10){albedo=float3(.48,.30,.15);diff=.67;}
+    if(m==14){
+        albedo=mix(clamp(albedo,.24,.68),atlas.sample(photo,p.xy*1.8,17).rgb,.36)*float3(1.27,1.06,.81);
+        diff=.28+.38*max(n.z,0.);
+        ao=.86;
+    }
+    if(m==15){ao=.81;diff=.14+.46*abs(ndl);wrap=.27;}
     if(m==13){albedo=float3(.17,.067,.067);}
     float3 base=albedo*(float3(.72,.764,.86)*ao + float3(.97,.748,.392)*(diff+wrap)*lit);
     base+=float3(.12,.083,.05)*lit*wrap;
+    if(m==5 && p.y>93. && p.y<97.2) {
+        float3 grain=atlas.sample(photo,p.xy*1.35+p.z*.21,17).rgb;
+        base=mix(base,grain*float3(1.03,.86,.75),.43)*float3(1.,.94,.83);
+    }
     if(m==11||m==12){
         // Bake refraction and label detail onto the matching 3D surfaces.
         float3 v=p-end.eye.xyz;
@@ -132,15 +150,15 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
         if(m==12){
             if(o.t.w==67){
                 float key=saturate(dot(n,normalize(float3(-.96,-.24,.82))));
-                base=albedo*float3(1.25,1.10,1.06)*(.53+.33*key+.22*n.z);
+                base=albedo*float3(1.11,1.075,1.09)*(.53+.33*key+.22*n.z);
                 base+=pow(saturate(1.+dot(n,ray)),4.)*float3(.29,.215,.12);
             }else base=b;
         }else{
             float3 grain=atlas.sample(photo,p.xy*1.8,17).rgb;
-            float3 stone=mix(clamp(albedo,.24,.68),grain,.53)*float3(1.45,1.21,.97)*(.79+.28*n.z);
-            base=mix(stone,b,smoothstep(.0,.095,edge)*smoothstep(546.,582.,c.r.w));
+            float3 stone=mix(clamp(albedo,.24,.68),grain,.53)*float3(1.47,1.29,1.10)*(.76+.34*n.z);
+            base=mix(stone,b,smoothstep(.0,.095,edge)*(1.-smoothstep(1.7,4.6,d)));
             float3 delta=roll[3].xyz-p;
-            float shade=exp(-dot(delta.xy,delta.xy)*666.);
+            float shade=exp(-dot(delta.xy,delta.xy)*640.);
             base*=1.-.74*shade;
         }
     }
@@ -149,6 +167,6 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
     float3 mist=mix(float3(.81,.758,.68),float3(1.19,.96,.62),g);
     base=mix(base,mist,fog);
     base+=float3(.148,.087,.024)*g*g*smoothstep(.75,6.,d);
-    float focus=(m==11||m==12)?0.:smoothstep(.85,3.8,d);
+    float focus=(m==11||m==12||m==14||m==15)?0.:1.;
     return float4(base,focus);
 }

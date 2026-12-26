@@ -55,7 +55,7 @@ def build():
                 if not m.any():continue
                 x,y,z,s,a,k=forest[m].T
                 ins=np.column_stack([x,y,z,s,np.cos(a),np.sin(a),np.sin(y*42),np.ones(len(x))])
-                for name,cell in [('trunk',.065 if far else .021),('crown',.095 if far else .038)]:
+                for name,cell in [('trunk',.065 if far else .007 if number==3 else .021),('crown',.095 if far else .038)]:
                     v,t=read(name+str(number),cell)
                     batch(file,v,t,ins,10)
                     print(name,number,far,len(t),len(ins),flush=True)
@@ -65,36 +65,60 @@ def build():
             if name in ['r104','r105','r106']:
                 v[:,1]-=24
                 v[:,2]+=terrain(*v[:,:2].mean(0))-v[:,2].min()-.14
-            if name[0]=='b':v[:,:3]+=np.array([.091,0,-.013])
+            if name[0]=='b':continue # retain the source textures in the atlas
             if name[0]=='s':
                 v[:,11]=int(name[1:])
             center=v[:,:3].mean(0).copy()
             v[:,:3]-=center
             ins=single.copy()
             ins[0,:3]=center
-            batch(file,v,t,ins,2,38)
+            batch(file,v,t,ins,2,190)
+        for placement in outcrop():
+            v,t=read('r'+str(placement[0]),.014)
+            A,offset=place_rock(v,placement)
+            v[:,:3]=v[:,:3]@A.T+offset
+            v[:,4:7]=v[:,4:7]@A.T
+            center=v[:,:3].mean(0).copy()
+            v[:,:3]-=center
+            ins=single.copy()
+            ins[0,:3]=center
+            batch(file,v,t,ins,3,190)
     rng=np.random.default_rng(128)
     with open(root/'flowers.bin','wb') as file:
-        for i,count,area,cell,reach in [(0,1600,8,.0042,24),(1,1800,8,.0042,24),(2,1550,8,.0042,24),(3,2900,5,.0085,17),(6,240,6,.011,24),(7,1670,1.8,.009,14)]:
+        for i,count,area,cell,reach in [(0,1600,8,.0042,24),(1,1800,8,.0042,24),(2,1550,8,.0042,24),(3,2900,5,.0085,17),(6,240,6,.0048,24),(7,1670,1.8,.009,14)]:
             x,y=rng.uniform(-area,area,count),rng.uniform(1.6,108,count)
             lane=np.abs(x-path(y))
             drift=np.sin(x*1.35+y*.49)+np.sin(y*.78-x*1.03)+.53*np.sin(y*.29)
             m=((lane>.53)&(drift>-.42 if i<3 else drift<1.6)) if i!=7 else (y>44)
-            m&=np.hypot(x+.69,y-95.47)>1.3
+            m&=np.hypot(x+.69,y-95.47)>1.35
+            # Keep red petals and stems out of the macro sightline.
+            m&=~((y>93)&(abs(x+.62-(y-95.6)*.51)<2.4))
             if i<3:m&=(y<50)|(y>84)|(rng.random(count)<.21)
             x,y=x[m],y[m]
+            if i in (0,1,2,6):
+                local=np.random.default_rng(2160+i)
+                drifts=[(-1.98,94.98),(.64,95.12),(-2.01,95.93),(-.02,94.71),(-2.01,94.1),(1.6,94.8),(-3.9,93.15)]
+                pts=np.vstack([local.normal(xy,[.18,.19],size=(7 if i==6 else 3,2)) for xy in drifts])
+                x,y=np.r_[x,pts[:,0]],np.r_[y,pts[:,1]]
+            # Leave a clear envelope around the still life, including the lean of flower stems.
+            visible=((abs(y-95.51)>.88)|(x< -1.78)|(x>.20))
+            x,y=x[visible],y[visible]
             v,t=read('plant'+str(i),cell)
             if i==7:
                 v[:,2]+=.022
             ins=scatter(x,y,rng.uniform(.78,1.38,len(x)),rng.uniform(0,6.28,len(x)),rng.random(len(x)))
-            batch(file,v,t,ins,1.1,reach)
+            close=np.hypot(x+.65,y-95.4)<2.25
+            ins[close,3]*=(.78 if i<3 else .92)
+            ins[:,7]=-(reach+12)
+            batch(file,v,t,ins,1.1,reach+12)
             print('plant',i,len(t),len(ins))
         # Tufts of fine blades. Shorter and thinner toward the footpath.
         for j in range(7):
             count=11000
             x,y=rng.uniform(-16,16,count),rng.uniform(.5,121,count)
             d=np.abs(x-path(y))+.16*np.sin(x*4+y*3)+.09*np.sin(y*6)
-            m=(d>rng.uniform(.32,.68,count))&(np.hypot(x+.69,y-95.47)>.762)
+            m=(d>rng.uniform(.32,.68,count))&(np.hypot(x+.69,y-95.47)>.739)
+            m&=~((y>95.1)&(y<96.5)&(abs(x+.62-(y-95.6)*.51)<.71))
             x,y,d=x[m],y[m],d[m]
             thick=np.clip(.54+.23*np.sin(1.44*x+y*.91)+.21*np.cos(y*.68-x*.59)+.14*rng.standard_normal(len(d)),0,1)
             ins=scatter(x,y,(.48+thick)*np.clip((d-.18)/.94,.39,1),rng.uniform(0,6.28,len(x)),thick,rng.random(len(x)))
@@ -113,9 +137,10 @@ def build():
                 blade.append(np.column_stack([rx+dx*bend+side*w*dy,ry+dy*bend-side*w*dx,h*u-.018,h*0+8,-dx,-dy,h*0+u,h*0,h*0,h*0,h*0+u,h]))
             v=np.vstack(blade)
             t=np.array([[0,1,2],[2,1,3],[2,3,4]])[:,:,None]*n+np.arange(n)
-            batch(file,v,t.transpose(2,0,1).reshape(-1,3),ins,1,39)
+            batch(file,v,t.transpose(2,0,1).reshape(-1,3),ins,1,51)
     with open(root/'atlas.bin','wb') as stream:
         print(textures)
+        (root/"textures.txt").write_text(repr(textures))
         for f in textures:
             im=cv.imread(str(root/f))
             rgba=cv.cvtColor(cv.resize(im,(1024,1024),interpolation=cv.INTER_AREA),cv.COLOR_BGR2RGBA)

@@ -4,13 +4,19 @@ The website ships with both finished desktop and portrait movies. Only use this 
 
 ## Structure
 
-The original five locations have independent, camera-dependent planting. A single walk needs permanent geometry between landmarks. The shared `route.py` lays out a shorter, approximately 95 metre hillside, the orchard, the stone and a 720-frame camera spline. The last part of the track uses a macro lens and settles on the product. `animate.py` rolls the scanned coconut using its contact with the actual stone. `continuous.py` builds an editable Blender scene and exports those same rolling transforms.
+The original five locations have independent, camera-dependent planting. A single walk needs permanent geometry between landmarks. The shared `route.py` lays out a shorter, approximately 95 metre hillside, the orchard, the stone and a 900-frame camera spline. The last part of the track uses a macro lens and settles on the product. `animate.py` rolls the scanned coconut using its contact with the actual stone. `continuous.py` builds an editable Blender scene and exports those same rolling transforms.
 
 The Metal renderer draws the terrain, three-dimensional vegetation, stone, coconut, fruit and glass from every camera position. Its two depth maps approximate direct shadows and sky occlusion. The bottle uses a Cycles rendering projected onto the matching geometry for refraction and label detail. The camera travels continuously across all chapter boundaries. The portable web player only needs the exported movies, stills and frame index.
 
+## Timing and staging
+
+The five website stops use frames 0, 218, 391, 632 and 899. Add one for Blender. The camera follows a smoothed curve through the hill and the orchard. The timing curve in `route.py` redistributes frames using the measured motion of the pilot render. It eases down for the close-up. The chapter buttons apply short speed ramps only at the two ends of each trip.
+
+The clearing stays in the scene at a distance. A rise in the ground and the viewing angle reveal the stone as the path bends left. The rock and leaf arrangement in `details.py` masks the coconut until it rolls in during frames 816–862. Keep the flowers in the background focus pass to avoid sharp silhouettes in the defocused image. From frame 700 the portrait output uses its own lens curve on the same camera path.
+
 ## Tools and paths
 
-Use an Apple Silicon Mac with Metal and the command line developer tools, Blender 5.3.1, Python with NumPy, OpenCV and OpenEXR, and FFmpeg with ffprobe and libx264. Unpack all three archives together. Work in a separate scratch folder. The assembly script writes a new `Philosykos continuous.blend` next to the original. Back up any changes to that copy before rebuilding.
+Use an Apple Silicon Mac with Metal and the command line developer tools, Blender 5.3.1, Python with NumPy, OpenCV and OpenEXR, and FFmpeg with ffprobe and libx264. Unpack all three archives together. Work in a separate scratch folder. The assembly script writes a new `Philosykos grove walk.blend` next to the original. Back up any changes to that copy before rebuilding.
 
 ```sh
 export SITE="/absolute/path/to/philosykos-scroll-world"
@@ -29,8 +35,9 @@ mkdir -p renders trip cine
 python3 "$P/develop.py" 5
 python3 "$P/route.py"
 python3 "$P/pack.py"
+python3 "$P/details.py"
 "$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/grove_scenes.blend" --python-exit-code 1 -P "$P/continuous.py"
-"$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/Philosykos continuous.blend" --python-exit-code 1 -P "$P/verify_route.py"
+"$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/Philosykos grove walk.blend" --python-exit-code 1 -P "$P/verify_route.py"
 ```
 
 The Blender viewport uses linked library assets. The offline renderer clusters vertices for the trees and flowers, builds tapered grass blades, and uses the original packed textures and sky. This keeps memory reasonable on an 8 GB Mac. Blender edits are independent of regeneration. Adjust the shared camera or planting definitions in `route.py` and rebuild both copies to keep them in sync.
@@ -39,9 +46,10 @@ The Blender viewport uses linked library assets. The offline renderer clusters v
 
 ```sh
 clang++ -O3 -std=c++17 -fobjc-arc -framework Metal -framework Foundation "$P/film.mm" -o film
-./film "$P/grove.metal" 2560 4 0 719 40 | python3 "$P/grade.py" 2560 4 0 719 40
+./film "$P/grove.metal" 2560 4 0 899 40 | python3 "$P/grade.py" 2560 4 0 899 40
 # Inspect the samples in cine before rendering every frame.
-./film "$P/grove.metal" 3200 4 0 719 1 | python3 "$P/grade.py" 3200 4 0 719 1
+./film "$P/grove.metal" 3200 4 0 899 1 | python3 "$P/grade.py" 3200 4 0 899 1
+PORTRAIT=1 ./film "$P/grove.metal" 2560 4 700 899 1 | PORTRAIT=1 python3 "$P/grade.py" 2560 4 700 899 1
 python3 "$P/encode.py" 1 2 3 4 index
 python3 "$SITE/tests/media.py"
 ```

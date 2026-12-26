@@ -23,8 +23,8 @@ def animate_coconut(s):
     previous=initial
     for k in range(ROLL_START,ROLL_END+1):
         u=(k-ROLL_START)/(ROLL_END-ROLL_START)
-        # Accelerate down a slight incline. Roll angle follows travelled surface distance.
-        d=.185*(.13*u+.87*u*u)
+        # Enter from camera left and decelerate into the shallow dip behind the front fig.
+        d=.204*(1-u)**2*(1+1.55*u)
         rot=Quaternion(axis,d/.045) @ initial
         if rot.dot(previous)<0: rot.negate()
         assert abs(rot.magnitude-1)<1e-5
@@ -36,7 +36,8 @@ def animate_coconut(s):
         for x,y,z in cloud[cloud[:,2]<bottom+.005][::4]:
             hit=surface.ray_cast(Vector((pos.x+x,pos.y+y,center.z+.18)), Vector((0,0,-1)), .45)[0]
             if hit is not None: contact.append(hit.z-z)
-        pos.z=max(contact) if contact else pos.z-4.905*(max(0,d-.13)/.3)**2
+        assert contact, "shell must be supported throughout"
+        pos.z=max(contact)
         shell.rotation_quaternion=rot
         shell.location=pos-rot@(pivot*shell.scale[0])
         shell.keyframe_insert('location',frame=k+1)

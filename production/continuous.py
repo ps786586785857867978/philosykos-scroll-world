@@ -12,6 +12,7 @@ import build_scenes as grove
 src=list(sorted(D.scenes,key=lambda x:x.name))
 bpy.context.window.scene=src[-1]
 bpy.context.view_layer.update()
+original=np.array(next(o for o in src[-1].objects if 'coconut' in o.name).matrix_world)
 shell=animate_coconut(src[-1])
 piv=Vector((0,0,.057))
 matrices=[]
@@ -21,7 +22,7 @@ for i in range(395,442):
 # Map extracted world-space vertices to each rolling pose, in the new valley.
 move=np.eye(4)
 move[1,3]=-106
-changes=np.array([move@mat@np.linalg.inv(matrices[0])@np.linalg.inv(move) for mat in matrices])
+changes=np.array([move@mat@np.linalg.inv(original)@np.linalg.inv(move) for mat in matrices])
 centers=np.array([(move@mat@np.array([*piv,1]))[:3] for mat in matrices])
 np.column_stack([changes[:,:3].reshape(-1,12),centers,centers[:,0]*0]).astype('f').tofile('trip/shell.bin')
 src[-1].frame_set(395)
@@ -40,8 +41,6 @@ def add(o,group,offset):
     return n
 for o in src[0].objects:
     if o.type=='LIGHT' and o.data.type=='SUN':add(o,'Lighting',(0,0,0))
-for o in D.collections['1 First tree: Fig branch'].objects:
-    add(o,'Framing branch',(.091,0,-.013))
 for o in D.collections['1 First tree: Rocks'].objects:
     shift=0
     dz=0
@@ -51,14 +50,36 @@ for o in D.collections['1 First tree: Rocks'].objects:
         z=np.array([v.co[:] for v in o.data.vertices])@np.array(o.matrix_basis)[:3,:3].T+np.array(o.location)
         dz=terrain(*z[:,:2].mean(0))-z[:,2].min()-.14
     add(o,'Field stones',(0,shift,dz))
+for placement in outcrop():
+    idx=placement[0]
+    o=list(src[0].objects)[idx]
+    assert o.name.startswith('Rock')
+    vertices=np.load('trip/r%d.npz'%idx)['v']
+    A,offset=place_rock(vertices,placement)
+    n=add(o,'Outcrop',(0,0,0))
+    n.matrix_world=Matrix.Translation(Vector(offset))@Matrix(A).to_4x4()@Matrix.Translation((0,0,-106))@o.matrix_basis
+from details import arrangement
+for name,A,offset in arrangement():
+    o=list(src[0].objects)[int(name[1:])]
+    src_transform=o.matrix_basis.copy()
+    if name.startswith('r'):src_transform=Matrix.Translation((0,0,-106))@src_transform
+    transform=Matrix.Translation(Vector(offset))@Matrix(A).to_4x4()@src_transform
+    # Some stones have nonuniform scale in local axes. Bake the affine transform
+    # into a copy so Blender preserves the full orientation.
+    n=add(o,'Sheltered edge',(0,0,0))
+    n.data=o.data.copy()
+    loc=transform.translation.copy()
+    transform.translation=Vector((0,0,0))
+    n.data.transform(transform)
+    n.matrix_world=Matrix.Translation(loc)
 for o in D.collections['5 Bottle: Still life on stone'].objects:
     n=add(o,'Bottle and fruit',(0,-106,0))
     if o==shell:
         n.rotation_mode='QUATERNION'
         for i,mat in enumerate(matrices):
             n.matrix_world=Matrix(move@mat)
-            n.keyframe_insert('location',frame=664+i)
-            n.keyframe_insert('rotation_quaternion',frame=664+i)
+            n.keyframe_insert('location',frame=ROLL+1+i)
+            n.keyframe_insert('rotation_quaternion',frame=ROLL+1+i)
 for x,y,z,size,a,k in trees():
     n=bpy.data.objects.new('Fig tree '+str(k),None)
     n.instance_type='COLLECTION'
@@ -98,9 +119,9 @@ c.clip_end=220
 cam=p.put(D.objects.new(c.name,c),'Tracking camera')
 cam.rotation_mode='QUATERNION'
 s.camera=cam
-s.frame_start,s.frame_end,s.render.fps=1,720,30
+s.frame_start,s.frame_end,s.render.fps=1,LENGTH,30
 for frame,label in zip(STOPS,['First tree','Hilltop','Orchard','Old tree','Bottle']):s.timeline_markers.new(label,frame=frame+1)
-s.timeline_markers.new('Coconut rolls',frame=664)
+s.timeline_markers.new('Coconut rolls',frame=ROLL+1)
 for i,v in enumerate(cameras()):
     cam.location=v[:3]
     cam.rotation_quaternion=Matrix((v[4:7],v[8:11],-v[12:15])).transposed().to_quaternion()
@@ -113,5 +134,5 @@ s.frame_set(1)
 bpy.context.view_layer.update()
 for area in bpy.context.screen.areas:
     if area.type=='VIEW_3D':area.spaces.active.region_3d.view_perspective='CAMERA'
-output=folder/'Philosykos continuous.blend'
+output=folder/'Philosykos grove walk.blend'
 bpy.ops.wm.save_as_mainfile(filepath=str(output),compress=True,relative_remap=True)
