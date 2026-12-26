@@ -149,10 +149,16 @@
     show(image,waiting);
     waiting=null;
     if (painted!==frame) queue();
-    // Discard decoded GPU surfaces in inactive sections. Their compressed
-    // buffers remain available for an immediate reverse journey.
+    // Warm the next six samples before crossing a file boundary. Keep the
+    // outgoing group for a short reversal, then free its decoded surfaces.
     clips.forEach((c,j)=>{
-      if(j!==leg && !c.busy && c.cache.size) c.releaseFrames();
+      if(j===leg || !c.progressive || c.failed || c.busy) return;
+      const gap=Math.max(stops[j]-painted,painted-stops[j+1]);
+      if(gap>24 && c.cache.size) c.releaseFrames();
+      if(gap<=18 && j===leg+direction) {
+        const n=direction>0?0:stops[j+1]-stops[j]-1;
+        c.decode(n-n%6);
+      }
     });
   }
 
