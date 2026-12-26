@@ -1,204 +1,234 @@
 (() => {
-  const video = document.querySelector('#journey');
-  const story = document.querySelector('#story');
-  const film = document.querySelector('.film-frame');
-  const poster = document.querySelector('.film-poster');
-  const copy = document.querySelector('.chapter-copy');
-  const count = document.querySelector('#chapter-count');
-  const kicker = document.querySelector('#chapter-kicker');
-  const title = document.querySelector('#chapter-title');
-  const body = document.querySelector('#chapter-body');
-  const note = document.querySelector('#film-note');
-  const progress = document.querySelector('#progress-fill');
-  const timeReadout = document.querySelector('#readout-time');
-  const durationReadout = document.querySelector('#duration-time');
-  const dots = [...document.querySelectorAll('.chapter-dot')];
-  const playButton = document.querySelector('#motion-play');
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  'use strict';
+  const $ = sel => document.querySelector(sel);
+  const links = [...document.querySelectorAll('nav a')];
+  const chapters = [...document.querySelectorAll('#copy section')];
+  const stops = [0, 100, 200, 300, 450];
+  const cuts = [50, 150, 250, 353];
+  const last = stops.at(-1), fps = 30;
+  const canvas = $('#view'), ctx = canvas.getContext('2d');
+  const dialog = $('#details');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const portrait = matchMedia('(aspect-ratio < 4/5)');
+  const clamp = n => Math.min(1, Math.max(0, n));
+  const nearest = f => cuts.filter(c => f >= c).length;
+  const legAt = f => Math.min(3, stops.filter(n => n <= f).length - 1);
+  const dist = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  const frameAt = () => Math.round(clamp(scrollY / dist()) * last);
+  let frame = 0, active = -1, painted = -1, pending = 0, version = 0;
+  let stills = [], clips = [], requested = null;
+  let mediaSuffix = '';
+  const src = (i,ext) => 'public/grove/' + (i+1) + mediaSuffix + '.' + ext;
+  const queue = () => { if (!pending) pending = requestAnimationFrame(render); };
 
-  // The three clip joins in the final Magnific export define the narrative beats.
-  // Scene 2 and 3 split the long middle connector into fruit and bark moments.
-  const chapters = [
-    {
-      at: 0,
-      image: './public/media/grove-wide.jpg',
-      kicker: 'The grove',
-      title: 'A green world,<br><em>held in light.</em>',
-      body: 'Follow the path beneath the fig trees. The air is warm, the leaves still bright.',
-      note: 'LEAF · FRUIT · WOOD',
-    },
-    {
-      at: 0.265,
-      image: './public/media/fig-close.jpg',
-      kicker: 'The fruit',
-      title: 'A fig, still<br><em>warm from the sun.</em>',
-      body: 'The fruit gives the grove its milky softness: green at the edge, honeyed at its heart.',
-      note: 'MILKY FIG · GREEN SAP',
-    },
-    {
-      at: 0.46,
-      image: './public/media/fig-detail.jpg',
-      kicker: 'The tree',
-      title: 'Stay close<br><em>to the bark.</em>',
-      body: 'Leaves give way to wood. The camera follows the old trunk down into its roots.',
-      note: 'FIG LEAF · WHITE CEDAR',
-    },
-    {
-      at: 0.83,
-      image: './public/media/fig-path.jpg',
-      kicker: 'The scent',
-      title: 'The whole tree,<br /><em>held in a scent.</em>',
-      body: 'Philosykos Eau de Parfum: a memory of the fig tree, from leaf to wood.',
-      note: 'PHILOSYKOS · EAU DE PARFUM',
-    },
-  ];
-
-  let framePending = false;
-  let lastChapter = -1;
-  let scrollProgress = 0;
-  let userPlayingReducedFilm = false;
-
-  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const formatTime = (seconds) => {
-    if (!Number.isFinite(seconds)) return '—:—';
-    const safe = Math.max(0, Math.floor(seconds));
-    return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
-  };
-
-  function chapterFor(progressValue) {
-    let index = 0;
-    for (let i = 1; i < chapters.length; i += 1) {
-      if (progressValue >= chapters[i].at) index = i;
+  // Commit a frame and its caption together. Never clear a good frame to wait for media.
+  function show(image, actual) {
+    if (actual === painted) return;
+    const w = image.videoWidth || image.naturalWidth;
+    const h = image.videoHeight || image.naturalHeight;
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
     }
-    return index;
-  }
-
-  function updateChapter(index) {
-    if (index === lastChapter) return;
-    lastChapter = index;
-    const chapter = chapters[index];
-    copy.classList.add('is-changing');
-    window.setTimeout(() => {
-      count.innerHTML = `${String(index + 1).padStart(2, '0')} <span>/ 04</span>`;
-      copy.classList.toggle('is-scent', index === 3);
-      kicker.textContent = chapter.kicker;
-      title.innerHTML = chapter.title;
-      body.textContent = chapter.body;
-      note.textContent = chapter.note;
-      dots.forEach((dot, dotIndex) => {
-        dot.classList.toggle('is-active', dotIndex === index);
-        if (dotIndex === index) dot.setAttribute('aria-current', 'step');
-        else dot.removeAttribute('aria-current');
+    ctx.drawImage(image, 0, 0, w, h);
+    painted = actual;
+    canvas.dataset.frame = actual;
+    const i = nearest(actual);
+    if (active !== i) {
+      active = i;
+      $('.stage').dataset.chapter = i + 1;
+      chapters.forEach((s,j) => {
+        s.hidden = j !== i;
+        if (j === i) links[j].setAttribute('aria-current','step');
+        else links[j].removeAttribute('aria-current');
       });
-      if (reduceMotion.matches && !userPlayingReducedFilm) poster.src = chapter.image;
-      requestAnimationFrame(() => copy.classList.remove('is-changing'));
-    }, 120);
+      $('#number').textContent = '0'+(i+1);
+      $('#announce').textContent = links[i].getAttribute('aria-label');
+    }
+    const distance = Math.abs(actual - stops[i]);
+    const opacity = reduced.matches ? 1 : clamp((i === 4 ? 34 : 43) / 20 - distance / 20);
+    $('#copy').style.opacity = opacity;
+    $('#copy').inert = opacity < .45;
   }
 
-  function getScrollProgress() {
-    const rect = story.getBoundingClientRect();
-    const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
-    return clamp(-rect.top / scrollable, 0, 1);
+  function poster(i) {
+    const img = stills[i];
+    if (img?.complete && img.naturalWidth) show(img,stops[i]);
   }
 
-  function renderScrollState() {
-    framePending = false;
-    scrollProgress = getScrollProgress();
-    const activeChapter = chapterFor(scrollProgress);
-    updateChapter(activeChapter);
-    progress.style.width = `${scrollProgress * 100}%`;
-    if (video.duration) timeReadout.textContent = formatTime(video.duration * scrollProgress);
-
-    // In reduced-motion mode the painting stays still while the reader moves among chapters.
-    if (!reduceMotion.matches && Number.isFinite(video.duration) && video.readyState >= 2 && !userPlayingReducedFilm) {
-      const nextTime = Math.min(video.duration - 0.04, Math.max(0, video.duration * scrollProgress));
-      if (Math.abs(video.currentTime - nextTime) > 0.055) {
-        try { video.currentTime = nextTime; } catch (_) { /* metadata may still be settling */ }
+  function load(i) {
+    if (i<0 || i>=4 || reduced.matches || clips[i]) return;
+    const gen = version, v = document.createElement('video');
+    const clip = clips[i] = {v, gen, url:null, controller:new AbortController(), failed:false, seeking:null};
+    v.muted = v.playsInline = true;
+    v.preload = 'auto';
+    const fail = () => {
+      if (gen!==version) return;
+      clip.failed = true;
+      queue();
+    };
+    v.addEventListener('error', fail);
+    v.addEventListener('loadeddata', queue);
+    v.addEventListener('canplay', queue);
+    v.addEventListener('seeked', () => {
+      // Keep exactly one seek in flight. If a gesture reversed, discard its old result.
+      if (gen !== version) return;
+      const done = clip.seeking;
+      clip.seeking = null;
+      if (done !== null && legAt(frame) === i && !stops.includes(frame) &&
+          (done===frame || (Math.abs(done-frame)<14 && (done-painted)*(frame-done)>=0))) {
+        show(v,done);
       }
-    }
-  }
-
-  function queueRender() {
-    if (framePending) return;
-    framePending = true;
-    requestAnimationFrame(renderScrollState);
-  }
-
-  function syncMotionPreference() {
-    document.body.classList.toggle('reduce-motion', reduceMotion.matches);
-    if (reduceMotion.matches) {
-      video.pause();
-      video.classList.remove('is-ready');
-      playButton.hidden = false;
-      userPlayingReducedFilm = false;
-      poster.src = chapters[chapterFor(getScrollProgress())].image;
-    } else {
-      playButton.hidden = true;
-      userPlayingReducedFilm = false;
-      if (video.readyState >= 2) video.classList.add('is-ready');
-      queueRender();
-    }
-  }
-
-  video.addEventListener('loadedmetadata', () => {
-    durationReadout.textContent = formatTime(video.duration);
-    queueRender();
-  });
-  video.addEventListener('loadeddata', () => {
-    if (!reduceMotion.matches || userPlayingReducedFilm) video.classList.add('is-ready');
-  });
-  video.addEventListener('error', () => {
-    film.classList.add('media-unavailable');
-    video.classList.remove('is-ready');
-  });
-  video.addEventListener('timeupdate', () => {
-    if (userPlayingReducedFilm && video.duration) {
-      const ratio = video.currentTime / video.duration;
-      progress.style.width = `${ratio * 100}%`;
-      timeReadout.textContent = formatTime(video.currentTime);
-    }
-  });
-  video.addEventListener('ended', () => {
-    if (userPlayingReducedFilm) {
-      userPlayingReducedFilm = false;
-      video.pause();
-      video.classList.remove('is-ready');
-      poster.src = chapters[chapterFor(getScrollProgress())].image;
-    }
-  });
-
-  window.addEventListener('scroll', queueRender, { passive: true });
-  window.addEventListener('resize', queueRender, { passive: true });
-  reduceMotion.addEventListener?.('change', syncMotionPreference);
-
-  dots.forEach((dot) => {
-    dot.addEventListener('click', () => {
-      const chapter = chapters[Number(dot.dataset.chapter)];
-      const top = story.getBoundingClientRect().top + window.scrollY;
-      const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
-      const targetProgress = chapter.at === 0 ? 0 : Math.min(1, chapter.at + 0.01);
-      window.scrollTo({
-        top: top + scrollable * targetProgress,
-        behavior: reduceMotion.matches ? 'auto' : 'smooth',
-      });
+      queue();
     });
-  });
+    // file:// previews cannot fetch local blobs. Direct media URLs work there.
+    if (location.protocol==='file:') { v.src = src(i,'mp4'); return; }
+    fetch(src(i,'mp4'),{signal:clip.controller.signal}).then(response => {
+      if (!response.ok) throw Error(response.status);
+      return response.blob();
+    }).then(blob => {
+      if (gen!==version) return;
+      clip.url=URL.createObjectURL(blob);
+      v.src=clip.url;
+    }).catch(fail);
+  }
 
-  playButton.addEventListener('click', async () => {
-    userPlayingReducedFilm = true;
-    video.classList.add('is-ready');
-    video.currentTime = 0;
-    poster.src = chapters[0].image;
-    try {
-      await video.play();
-      playButton.textContent = 'Playing the journey';
-    } catch (_) {
-      userPlayingReducedFilm = false;
-      video.classList.remove('is-ready');
-      film.classList.add('media-unavailable');
+  function render() {
+    pending=0;
+    const previous=frame;
+    frame=frameAt();
+    const i=nearest(frame), leg=legAt(frame);
+    const done = frame===last;
+    $('nav').style.setProperty('--progress', (leg + (frame-stops[leg])/(stops[leg+1]-stops[leg]))/4);
+    $('#prev').disabled = frame===0;
+    $('#next').disabled = done;
+    $('#hint').classList.toggle('restart',done);
+    const hint = done ? 'Walk again' : frame === 0 ? 'Scroll to explore' : 'Keep walking';
+    if ($('#hint-text').textContent !== hint) $('#hint-text').textContent=hint;
+    if (reduced.matches) { poster(i); return; }
+    load(leg);
+    if (frame-stops[leg] > 28) load(leg+1);
+    if (frame-stops[leg] < 68) load(leg-1);
+    const clip=clips[leg], v=clip.v;
+    if (stops.includes(frame) || clip.failed || v.readyState<2 && clip.seeking===null) {
+      poster(i);
+      return;
+    }
+    if (painted===frame || clip.seeking!==null || v.seeking) return;
+    if (Math.abs(frame-previous)>40 && nearest(painted)!==i) poster(i);
+    // Seek inside the frame interval, away from a floating-point boundary.
+    const time=(frame-stops[leg]+.25)/fps;
+    if (Math.abs(v.currentTime-time)<.0001) {show(v,frame);return;}
+    clip.seeking=frame;
+    try { v.currentTime=time; }
+    catch { clip.seeking=null; clip.failed=true; poster(i); }
+  }
+
+  function reset() {
+    version++;
+    for (const clip of clips) {
+      if (!clip) continue;
+      clip.controller.abort();
+      clip.v.removeAttribute('src');
+      clip.v.load();
+      if (clip.url) URL.revokeObjectURL(clip.url);
+    }
+    clips=[];
+    painted=-1;
+    mediaSuffix=portrait.matches?'-p':'';
+    stills=stops.map((_,i) => {
+      const img=new Image();
+      img.onload=queue;
+      img.src=src(i,'webp');
+      return img;
+    });
+    queue();
+  }
+
+  // Only an explicit step animates the page. A wheel, touch or keyboard input immediately takes over.
+  let flight = 0;
+  function cancelFlight() {
+    cancelAnimationFrame(flight);
+    flight = 0;
+  }
+  for(const name of ['wheel','touchstart','pointerdown','keydown']) {
+    addEventListener(name,cancelFlight,{passive:true});
+  }
+  function go(i,record=true) {
+    cancelFlight();
+    if (i<0 || i>=links.length) return;
+    if (dialog.open) dialog.close();
+    if (record && location.hash!==links[i].hash) history.pushState(null,'',links[i].hash);
+    requested=i;
+    scrollTo({top:dist()*stops[i]/last,behavior:'instant'});
+    queue();
+  }
+  function followHash() {
+    const i=links.findIndex(a=>a.hash===location.hash);
+    go(i<0?0:i,false);
+  }
+  function step(direction,travel=false) {
+    const f=frameAt();
+    const i=direction>0?stops.findIndex(s=>s>f):stops.findLastIndex(s=>s<f);
+    if(i<0) return;
+    if(!travel || reduced.matches) return go(i);
+    const start=performance.now(), target=stops[i];
+    const duration=Math.max(280,Math.abs(target-f)*18);
+    requested=null;
+    const advance=now=>{
+      const t=clamp((now-start)/duration);
+      if(t>=1) return go(i);
+      scrollTo(0,dist()*(f+(target-f)*t*t*(3-2*t))/last);
+      flight=requestAnimationFrame(advance);
+    };
+    flight=requestAnimationFrame(advance);
+  }
+  document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
+    const i=links.findIndex(l=>l.hash===a.hash);
+    if (i>=0) {e.preventDefault();go(i);}
+  }));
+  $('#prev').onclick=()=>step(-1,true);
+  $('#next').onclick=()=>step(1,true);
+  $('#hint').onclick=()=>frameAt()===last?go(0):step(1,true);
+  for(const name of ['notes','credits']){
+    $('#'+name).onclick=()=>{
+      $('#notes-page').hidden=name!=='notes';
+      $('#credits-page').hidden=name!=='credits';
+      dialog.setAttribute('aria-labelledby',name==='notes'?'dialog-title':'credits-title');
+      dialog.showModal();
+      dialog.scrollTop=0;
+    };
+  }
+  dialog.addEventListener('click',e=>{
+    const r=dialog.getBoundingClientRect();
+    if(e.target===dialog && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+  });
+  addEventListener('keydown',e=>{
+    if(dialog.open||e.altKey||e.metaKey||e.ctrlKey) return;
+    if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) {
+      e.preventDefault();
+      if(e.key==='Home') go(0);
+      else if(e.key==='End') go(4);
+      else step(e.key==='ArrowRight'?1:-1);
     }
   });
-
-  syncMotionPreference();
-  queueRender();
+  history.scrollRestoration='manual';
+  addEventListener('popstate',followHash);
+  addEventListener('scroll',()=>{
+    if(!flight && requested!==null && frameAt()!==stops[requested]) {
+      requested=null;
+      if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+    }
+    queue();
+  },{passive:true});
+  addEventListener('resize',()=>{
+    if(requested!==null)go(requested,false);
+    queue();
+  });
+  portrait.addEventListener('change',reset);
+  reduced.addEventListener('change',()=>{const f=frame;reset();scrollTo(0,dist()*f/last);});
+  reset();
+  followHash();
 })();

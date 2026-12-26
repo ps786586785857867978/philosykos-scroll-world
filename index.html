@@ -1,118 +1,116 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#171a13" />
-    <meta name="description" content="A scroll-led portrait of the Mediterranean fig tree, told through the world of Philosykos." />
-    <title>Philosykos — The whole fig tree</title>
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="preload" as="image" href="./public/media/grove-wide.jpg" />
-    <link rel="stylesheet" href="./styles.css" />
-  </head>
-  <body>
-    <a class="skip-link" href="#story">Skip to the story</a>
-    <header class="topbar">
-      <a class="wordmark" href="#top" aria-label="Philosykos, return to start">
-        <span class="wordmark-mark" aria-hidden="true">D</span>
-        <span>diptyque</span>
-      </a>
-      <span class="edition">A digital field note <span>·</span> No. 01</span>
-      <a class="top-link" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noreferrer">Discover the fragrance <span aria-hidden="true">↗</span></a>
-    </header>
-
-    <main id="top">
-      <section class="opening" aria-labelledby="opening-title">
-        <div class="opening-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> A scent, rooted in place</p>
-          <h1 id="opening-title">The whole<br /><em>fig tree.</em></h1>
-          <p class="opening-intro">A slow passage through leaf, fruit and sun-warmed wood — and into Philosykos.</p>
-          <a class="begin-link" href="#story"><span class="begin-icon" aria-hidden="true">↓</span> Begin the walk</a>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#252817">
+  <meta name="description" content="A walk through a Greek fig grove, from the first leaves to the scent of Diptyque Philosykos.">
+  <title>Philosykos — A walk through the fig grove</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="public/type/cormorant.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="public/grove/1.webp" as="image" media="(min-aspect-ratio: 4/5)">
+  <link rel="preload" href="public/grove/1-p.webp" as="image" media="(aspect-ratio < 4/5)">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+    <symbol id="leaf" viewBox="0 0 48 48">
+      <path d="M8 44q6-10 10-13C3 33 4 22 3 19c4-1 9 2 11 0-5-8-4-10-4-14 3 0 9 2 11 5q3 6 6 5C29 8 38 5 44 5c0 6-1 12-10 17q-2 2 3 4c4 1 6 4 7 6-6 4-11 5-18 1q-2 2 3 10c-6 1-13-3-11-12L39 10M32 30l-11-2-4-11m-2 9-6-3m18-1 1-5"/>
+    </symbol>
+  </svg>
+  <main id="walk" aria-label="Philosykos, a walk in five chapters">
+    <div class="stage">
+      <picture id="opening"><source media="(aspect-ratio < 4/5)" srcset="public/grove/1-p.webp"><img alt="" src="public/grove/1.webp" fetchpriority="high"></picture>
+      <canvas id="view" aria-hidden="true"></canvas>
+      <div class="shade"></div>
+      <header>
+        <a class="brand" href="#first-tree" aria-label="Diptyque Paris, return to the first tree">diptyque<small>PARIS</small></a>
+        <button id="notes" aria-haspopup="dialog"><svg><use href="#leaf"/></svg> Scent notes</button>
+      </header>
+      <div id="copy">
+        <section>
+          <p class="eyebrow">Eau de parfum</p>
+          <h1>Philosykos</h1>
+          <p class="line">A walk through the fig grove</p>
+        </section>
+        <section hidden>
+          <p class="eyebrow">Mount Pelion, Greece</p>
+          <h2>Over the hill</h2>
+          <p class="line">Warm air carries the green scent of crushed leaves.</p>
+        </section>
+        <section hidden>
+          <p class="eyebrow">Fig fruit</p>
+          <h2>In the orchard</h2>
+          <p class="line">A drop of milky sap gathers on a broken stem.</p>
+        </section>
+        <section hidden>
+          <p class="eyebrow">Fig wood</p>
+          <h2>The old tree</h2>
+          <p class="line">The bark holds the heat of the afternoon.</p>
+        </section>
+        <section hidden>
+          <p class="eyebrow">Eau de parfum</p>
+          <h2>Philosykos</h2>
+          <a class="discover" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noopener noreferrer">Discover the fragrance <svg><use href="#arrow"/></svg></a>
+        </section>
+      </div>
+      <nav aria-label="Chapters">
+        <i class="rail" aria-hidden="true"></i>
+        <a href="#first-tree" aria-label="01 First tree" aria-current="step"><span>First tree</span><b>01</b></a>
+        <a href="#hill" aria-label="02 The hill"><span>The hill</span><b>02</b></a>
+        <a href="#orchard" aria-label="03 Orchard"><span>Orchard</span><b>03</b></a>
+        <a href="#old-tree" aria-label="04 Old tree"><span>Old tree</span><b>04</b></a>
+        <a href="#bottle" aria-label="05 The bottle"><span>The bottle</span><b>05</b></a>
+      </nav>
+      <footer>
+        <button id="hint"><span class="circle"><svg><use href="#arrow"/></svg></span><span id="hint-text">Scroll to explore</span></button>
+        <div class="paging">
+          <button class="circle" id="prev" aria-label="Previous chapter"><svg><use href="#arrow"/></svg></button>
+          <span id="number">01</span><i></i><span>05</span>
+          <button class="circle" id="next" aria-label="Next chapter"><svg><use href="#arrow"/></svg></button>
         </div>
-        <div class="opening-image" role="img" aria-label="An oil-painted Mediterranean fig grove in late summer">
-          <span class="image-caption">Mount Pelion, in memory</span>
-          <span class="image-index">39° 20′ N&nbsp;&nbsp; 23° 09′ E</span>
-        </div>
-        <div class="opening-foot"><span>SCROLL TO MOVE THROUGH THE GROVE</span><span>01 — 04</span></div>
-      </section>
-
-      <section class="story" id="story" aria-label="The Philosykos story">
-        <div class="story-sticky">
-          <div class="film-frame">
-            <img class="film-poster" src="./public/media/grove-wide.jpg" alt="" aria-hidden="true" />
-            <video id="journey" class="journey-video" muted playsinline preload="auto" poster="./public/media/grove-wide.jpg" aria-label="A continuous painted journey from fig grove to Philosykos perfume">
-              <source src="./public/media/philosykos-journey.mp4" type="video/mp4" />
-            </video>
-            <div class="film-shade" aria-hidden="true"></div>
-            <div class="film-topline"><span>PHILOSYKOS</span><span>AN OLFACTORY LANDSCAPE</span></div>
-            <div class="chapter-copy" aria-live="polite" aria-atomic="true">
-              <p class="chapter-count" id="chapter-count">01 <span>/ 04</span></p>
-              <p class="chapter-kicker" id="chapter-kicker">The grove</p>
-              <h2 id="chapter-title">A green world,<br /><em>held in light.</em></h2>
-              <p class="chapter-body" id="chapter-body">Follow the path beneath the fig trees. The air is warm, the leaves still bright.</p>
-            </div>
-            <div class="film-footer">
-              <span class="film-note" id="film-note">LEAF · FRUIT · WOOD</span>
-              <div class="scrub-readout" aria-label="Story progress">
-                <span class="readout-time" id="readout-time">00:00</span>
-                <div class="progress-track"><span id="progress-fill"></span></div>
-                <span class="readout-time" id="duration-time">—:—</span>
-              </div>
-              <span class="film-credit">A STUDY IN GREEN</span>
-            </div>
-          </div>
-          <nav class="chapter-nav" aria-label="Story chapters">
-            <button class="chapter-dot is-active" type="button" data-chapter="0" aria-label="Go to chapter 1: The grove" aria-current="step"><span>01</span></button>
-            <span class="nav-stem" aria-hidden="true"></span>
-            <button class="chapter-dot" type="button" data-chapter="1" aria-label="Go to chapter 2: The fruit"><span>02</span></button>
-            <span class="nav-stem" aria-hidden="true"></span>
-            <button class="chapter-dot" type="button" data-chapter="2" aria-label="Go to chapter 3: The tree"><span>03</span></button>
-            <span class="nav-stem" aria-hidden="true"></span>
-            <button class="chapter-dot" type="button" data-chapter="3" aria-label="Go to chapter 4: The scent"><span>04</span></button>
-          </nav>
-        </div>
-
-      </section>
-
-      <section class="notes" aria-labelledby="notes-title">
-        <div class="notes-heading">
-          <p class="eyebrow"><span class="eyebrow-line"></span> The impression</p>
-          <h2 id="notes-title">Not only the fruit.<br /><em>The tree entire.</em></h2>
-          <p>Philosykos gathers the fig in all its changing textures: green leaf, milky fruit and the quiet strength of wood.</p>
-        </div>
-        <div class="note-list">
-          <article class="note-item">
-            <span class="note-number">01</span>
-            <div><h3>Fig leaf</h3><p>Fresh, green, sunlit</p></div>
-            <span class="note-mark mark-leaf" aria-hidden="true">✳</span>
-          </article>
-          <article class="note-item">
-            <span class="note-number">02</span>
-            <div><h3>Fig fruit</h3><p>Milky, soft, almost wild</p></div>
-            <span class="note-mark mark-fruit" aria-hidden="true">◉</span>
-          </article>
-          <article class="note-item">
-            <span class="note-number">03</span>
-            <div><h3>White cedar</h3><p>Dry, close to the bark</p></div>
-            <span class="note-mark mark-wood" aria-hidden="true">⌁</span>
-          </article>
-          <p class="note-source">The eau de parfum places white cedar and the woody strength of the tree at the heart of its portrait.</p>
-        </div>
-      </section>
-
-      <section class="ending" aria-labelledby="ending-title">
-        <div class="ending-art" role="img" aria-label="A fig hanging below a branch in a painted grove"></div>
-        <div class="ending-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> The memory, kept</p>
-          <h2 id="ending-title">Philosykos<br /><em>Eau de Parfum</em></h2>
-          <p>For the days when a place stays with you after you leave it.</p>
-          <a class="product-link" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noreferrer">Explore Philosykos <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="ending-foot"><span>THE WHOLE FIG TREE, IN A BOTTLE</span><a href="#top">RETURN TO THE BEGINNING ↑</a></div>
-      </section>
-    </main>
-    <footer class="site-footer"><span>A student-made digital study</span><span>Diptyque · Philosykos</span></footer>
-    <button class="motion-play" id="motion-play" type="button" hidden>Play the journey <span aria-hidden="true">▶</span></button>
-    <script src="./script.js" defer></script>
-  </body>
+        <button id="credits">Credits</button>
+      </footer>
+      <span class="sr" id="announce" aria-live="polite"></span>
+    </div>
+    <noscript><p>Enable JavaScript for the moving grove. <a href="public/grove/CREDITS.md">Image credits</a></p></noscript>
+  </main>
+  <dialog id="details" aria-labelledby="dialog-title">
+    <form method="dialog"><button class="circle close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button></form>
+    <div id="notes-page">
+      <p class="eyebrow">Philosykos</p>
+      <h2 id="dialog-title">Scent notes</h2>
+      <p class="intro">The whole fig tree, from the green of its leaves to the warmth of its wood.</p>
+      <ol>
+        <li><a href="#hill"><small>01</small>Fig leaf <em>Green, freshly crushed</em><svg><use href="#arrow"/></svg></a></li>
+        <li><a href="#orchard"><small>02</small>Fig fruit <em>Soft and milky</em><svg><use href="#arrow"/></svg></a></li>
+        <li><a href="#old-tree"><small>03</small>White cedar <em>Dry, sun-warmed wood</em><svg><use href="#arrow"/></svg></a></li>
+      </ol>
+      <a class="discover" href="#bottle">See the bottle <svg><use href="#arrow"/></svg></a>
+    </div>
+    <div id="credits-page" hidden>
+      <p class="eyebrow">A student project</p>
+      <h2 id="credits-title">Credits</h2>
+      <p>A study of Diptyque Philosykos in five Blender scenes. Diptyque, the perfume name and the original label design belong to Diptyque. This project is independent.</p>
+      <h3>3D scans</h3>
+      <p>Adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. All scans and photographs were modified.</p>
+      <ul>
+        <li><a href="https://sketchfab.com/3d-models/1d4afb668a714188935966d3ee9b2e33">Fig</a> by disc3d</li>
+        <li>Olive trees <a href="https://sketchfab.com/3d-models/501a811863034ad883922a48c240a1fb">1</a>, <a href="https://sketchfab.com/3d-models/cde7b00c8b0e41b39b71842a2ed4a78b">2</a>, <a href="https://sketchfab.com/3d-models/aa546771c5a0449b8e499d74313144c5">3</a>, <a href="https://sketchfab.com/3d-models/27fdeca33d5a487c856db417a7b0f6ee">4</a> by b_nealie</li>
+        <li><a href="https://sketchfab.com/3d-models/afe3221922ef4bdbb0cb25a2656e1afb">Coconut</a> by matousekfoto</li>
+        <li><a href="https://sketchfab.com/3d-models/bc0d7499b8334b309945bd0c585a1954">Rock 1 Montebu</a> and <a href="https://sketchfab.com/3d-models/a6bab7aa743c492a946fb4b9c481d9e9">Yello rock 1</a> by 3dhdscan</li>
+        <li><a href="https://sketchfab.com/3d-models/112533f65f3d4848ae14d18ed59f0db2">Rock 17</a> by klessgyzen</li>
+      </ul>
+      <h3>Botanical photographs</h3>
+      <p>iNaturalist, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a></p>
+      <ul>
+        <li>Fig leaves by <a href="https://www.inaturalist.org/photos/214942300">Martin Kalfatovic</a>, <a href="https://www.inaturalist.org/photos/91700261">Daniel Cahen</a> and <a href="https://www.inaturalist.org/photos/278605304">Daniel Kennedy</a></li>
+        <li>Poppies by Eleftherios Katsillis (<a href="https://www.inaturalist.org/photos/114734067">1</a>, <a href="https://www.inaturalist.org/photos/114302757">2</a>) and <a href="https://www.inaturalist.org/photos/613724839">Patrick Hacker</a></li>
+      </ul>
+      <p><a href="public/grove/CREDITS.md">Full asset credits</a> · <a href="https://github.com/oso95/scroll-world">Scroll World reference</a></p>
+    </div>
+  </dialog>
+</body>
 </html>
