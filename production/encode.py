@@ -64,21 +64,26 @@ class View:
                             [0,sc,360*(1-sc)+1280*84/36*l*(y-y0)/(.874-z)]])
                 a=cv.warpAffine(a,m,(640,720))
             a=cv.resize(a,(800,H))
+            # Match the leading edge of the foreground stone in the reprojected plate.
+            # The near lip hides the bottom of the shell as it passes behind the fig.
+            drop=round(4+max(0,f-411)**2*.05)
+            a=cv.warpAffine(a,np.float32([[1,0,0],[0,1,drop]]),(800,H))
             alpha=a[:,:,3].astype('f')/255
-            if alpha.max()>.25:
+            if alpha.max()>.52:
                 yy,xx=np.where(alpha>.5)
                 left=img[:,:800]
                 near=cv.remap(self.raw,cam_map[:,:800],None,cv.INTER_LINEAR)
                 visible=np.clip((1.229-near)*28,0,1)
-                shadow=np.exp(-((X[:,:800]-float(xx.mean()))/159)**2-((Y[:,:800]-float(yy.max())+5)/23)**2)
-                region=left*(1-.45*shadow[:,:,None])
+                shadow=np.exp(-((X[:,:800]-float(xx.mean()))/143)**2-((Y[:,:800]-float(yy.max())+4)/25)**2)
+                shadow*=min(1.,xx.max()/185.)
+                region=left*(1-.48*shadow[:,:,None])
                 w=(alpha*visible)[:,:,None]
                 left[:]=np.clip(region*(1-w)+a[:,:,:3]*[.90,.96,1.06]*w,0,255)
         return img
 
 def phone_center(f):
     # Linger on the foreground figs and follow the coconut before settling on the label.
-    keys=[(0,.206),(50,.41),(100,.445),(200,.491),(300,.527),(356,.42),(389,.298),(408,.267),(445,.45),(450,.45)]
+    keys=[(0,.206),(50,.41),(100,.445),(200,.491),(300,.527),(356,.42),(389,.223),(407,.192),(443,.461),(450,.461)]
     for (a,x),(b,y) in zip(keys,keys[1:]):
         if f<=b: return x+(y-x)*smooth((f-a)/(b-a))
     return .45
@@ -98,7 +103,7 @@ def leg(i):
     gate=dist*1.12-.26*contour
     gate=(gate-gate.min())/(gate.max()-gate.min())
     desktop=stream(f'{i+1}.mp4',W,H,8,21)
-    portrait=stream(f'{i+1}-p.mp4',540,H,4,20)
+    portrait=stream(f'{i+1}-p.mp4',720,H,4,20)
     for f in range(start,end+1):
         p=(f-mid+16)/32
         if p<=0: im=a.at(f)
@@ -109,15 +114,15 @@ def leg(i):
             mixed=a.at(f)*(1-t)+b.at(f)*t
             light=4*t*(1-t)*(.13 if i<3 else .07)
             im=np.clip(mixed+(255-mixed)*light*np.array([.50,.86,1.],dtype='f'),0,255).astype('uint8')
-        x=phone_center(f)*W
-        phone=cv.getRectSubPix(im,(540,H),(x-.5,H*.5-.5))
+        x=max(360,phone_center(f)*W)
+        phone=cv.getRectSubPix(im,(720,H),(x-.5,H*.5-.5))
         if f in (start,end):
             num=LANDINGS.index(f)+1
             for suffix,data in [('',im),('-p',phone)]:
                 cv.imwrite(str(out/f'{num}{suffix}.webp'),data,[cv.IMWRITE_WEBP_QUALITY,90])
         if f%10==0 or f in (mid,394,409,418,425,435):
             cv.imwrite(f'renders/test{f}.jpg',cv.resize(im,(720,405),interpolation=cv.INTER_AREA))
-            cv.imwrite(f'renders/m{f}.jpg',cv.resize(phone,(270,450),interpolation=cv.INTER_AREA))
+            cv.imwrite(f'renders/m{f}.jpg',cv.resize(phone,(360,450),interpolation=cv.INTER_AREA))
         desktop.stdin.write(im.tobytes())
         portrait.stdin.write(phone.tobytes())
     for encoder in (desktop,portrait):

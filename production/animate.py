@@ -20,11 +20,15 @@ def animate_coconut(s):
     shell.rotation_mode='QUATERNION'
     points=np.array([v.co[:] for v in shell.data.vertices])
     points=(points-np.array(pivot))*np.array(shell.scale)
+    previous=initial
     for k in range(ROLL_START,ROLL_END+1):
         u=(k-ROLL_START)/(ROLL_END-ROLL_START)
         # Accelerate down a slight incline. Roll angle follows travelled surface distance.
         d=.185*(.13*u+.87*u*u)
-        rot=Quaternion(axis,d/.045)*initial
+        rot=Quaternion(axis,d/.045) @ initial
+        if rot.dot(previous)<0: rot.negate()
+        assert abs(rot.magnitude-1)<1e-5
+        previous=rot.copy()
         pos=center+direction*d
         cloud=points@np.array(rot.to_matrix()).T
         bottom=cloud[:,2].min()

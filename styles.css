@@ -81,7 +81,7 @@ dialog li a:hover svg{transform:translateX(4px)}
 noscript{position:fixed;bottom:10vh;left:5vw}
 @media(min-aspect-ratio:2/1){
   #opening img,#view{object-position:center 21%}
-  .stage[data-chapter="5"] #view{object-position:center center}
+
 }
 @media(max-width:850px),(max-aspect-ratio:1/1){
   :root{--edge:6vw}
@@ -130,3 +130,10 @@ noscript{position:fixed;bottom:10vh;left:5vw}
   .discover{margin-top:5px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#walk{height:500svh}}
+@media(max-aspect-ratio: 4/5){
+  #view{height:max(min(100%,125vw),calc(100% - var(--reveal,0)*24%));mask-image:linear-gradient(black calc(100% - var(--reveal,0)*19%),rgba(0,0,0,calc(1 - var(--reveal,0))))}
+  .stage[data-chapter="5"] .shade{background:linear-gradient(#131a0a66,transparent 23%,transparent 42%,#16170930 60%,#11170e73)}
+}
+@media(min-aspect-ratio: 2/1){
+  #view{object-position:center calc(21% + var(--reveal,0)*1%)}
+}

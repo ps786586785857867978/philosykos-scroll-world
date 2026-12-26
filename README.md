@@ -1,41 +1,35 @@
-# The whole fig tree
+# Philosykos · A walk through the fig grove
 
-A scroll-controlled digital field note for Diptyque Philosykos. The visitor travels through a painted Mediterranean fig grove; the final exported Magnific video is scrubbed directly by page scroll, forward or backward. Short chapter copy introduces the fruit, leaves and wood before the perfume reveal.
+A student project following the scent of a fig tree from the first leaves to the perfume bottle. Scroll forward or backward through five connected Blender views. The coconut rolls along the stone and out of frame as the bottle comes into focus.
 
-## Run locally
+[Repository](https://github.com/ps786586785857867978/philosykos-scroll-world) · [GitHub Pages](https://ps786586785857867978.github.io/philosykos-scroll-world/)
 
-This is a static site with no build step. From the project folder, run:
+## Preview
 
-```sh
-python3 -m http.server 4173
-```
+Run `python3 -m http.server 4189 --bind 127.0.0.1` from the repository root and visit [the local site](http://127.0.0.1:4189/). No build or API keys are required. The Pages workflow publishes the root HTML, CSS, JS, icon and public folder after a push to main.
 
-Then open <http://localhost:4173>.
+## Controls
 
-## Project plan
+Scroll or swipe in either direction. Choose a chapter to go straight to its still frame. Use the lower arrows or the walking cue to travel through one segment. Wheel or touch input interrupts that movement. Left and right arrow keys jump between stops. Home and End go to the first tree and the bottle. The notes panel links to the locations that illustrate each fragrance note. Escape closes either panel.
 
-The concept, audience, visual direction, technical plan, chapter map and reference research are in [`docs/creative-brief.md`](docs/creative-brief.md).
+## Playback
 
-## Scroll experience
+Four 30 fps H.264 clips cover frames 0–450. Every adjacent pair uses the same source frame at its join. Each stop has a separate WebP still. The player draws decoded frames to one canvas and groups scroll events by animation frame. A decoder gets one outstanding seek at a time. When it finishes, the player checks the latest requested frame and discards results from an obsolete segment. A direct jump uses the chapter still so it never has to decode the intervening sections.
 
-- One 1920 × 1080, 30 fps Magnific export (`public/media/philosykos-journey.mp4`, 19.48 seconds) holds the continuous video journey.
-- Scroll progress maps to video time. The same mapping works in reverse when scrolling upward.
-- A poster remains behind the video during loading. The story keeps its chapter copy and still artwork if video playback is unavailable.
-- With reduced motion enabled, the story uses four stills instead of scroll-scrubbing video. A visitor can choose to play the film.
-- Chapter labels sit in HTML, outside the video.
-- The exported MP4 was checked in Chrome: it decodes at 1920 × 1080 and scrubs forward and backward. Frame-by-frame continuity at every join still needs a final visual pass.
+Desktop movies are 1600 × 900 with a keyframe every eight frames. Portrait movies are 720 × 900 with a keyframe every four frames and a separate framing path. The current clip and nearby clips load as local blobs. Reduced motion skips movie requests entirely. The same stills provide the fallback for unavailable videos. No audio is included.
 
-## Media
+## Sources and production
 
-The MP4 is the user-provided Magnific export `pikaso-untitled-project-2026-10-05.mp4`. Four user-generated oil-painting images are used for the opening, poster, still fallback and closing image. The export is kept as provided; the video editor project metadata reports a 1920 × 1080, 19.39-second composition.
+- [Current creative brief, chapter map and original research](docs/creative-brief.md)
+- [Blender and encoding workflow](production/README.md)
+- [Credits for modified scans and photographs](public/grove/CREDITS.md)
+- [Scroll World by oso95](https://github.com/oso95/scroll-world) informed the matched endpoints, close keyframes, portrait treatment and decoder scheduling. This implementation uses the supplied Blender project and its own player.
+- Cormorant Garamond and DM Sans are bundled under the SIL Open Font License in public/type.
 
-## Research
+The original painted version remains available at commit `ba12d1d`. The current version uses staged camera moves and depth-assisted transitions between the five Blender views. The moving coconut is a separate Cycles render of the animated scan.
 
-The brief records five references: the required Scroll World skill plus four other interactive or scroll-led experiences. It also summarizes the connected Magnific MCP model catalog and its frame/resolution options. The site uses Diptyque’s official Philosykos Eau de Parfum description for the product language and scent cues.
+## Browser checks
 
-## Publish
+With Playwright installed and Chrome available, run `node tests/walk.cjs` while the local server is running. Set SITE_URL to test another deployment and SHOTS to an existing directory to keep screenshots.
 
-Repository: <https://github.com/ps786586785857867978/philosykos-scroll-world><br>
-Live site: <https://ps786586785857867978.github.io/philosykos-scroll-world/>
-
-The GitHub Actions workflow in `.github/workflows/pages.yml` deploys the site on each push to `main`. On first publish, set the repository’s Pages build source to **GitHub Actions** if GitHub has not enabled it automatically. The live URL may take a few minutes to become available after the first deployment.
+Run `python3 tests/media.py` with NumPy and OpenCV installed to decode both sets of clips, check frame counts and sizes, screen for blank frames and compare the joins.

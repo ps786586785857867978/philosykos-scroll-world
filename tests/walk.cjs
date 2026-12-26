@@ -29,6 +29,21 @@ const stops=[0,100,200,300,450];
   if (process.env.PREVIEW) {await jump(1); await snap(1);await p.close();continue;}
   for(const i of [4,1,3,0,4]){await jump(i);await snap(i)}
   await p.locator('#hint').click(); await wait(0);
+  if(mode==='desktop'){
+    await p.locator('#next').click();
+    await p.waitForTimeout(475);
+    await p.mouse.wheel(0,-95);
+    await p.waitForTimeout(450);
+    const y=await p.evaluate(()=>scrollY);
+    await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(()=>scrollY),y);
+    await jump(3);
+    await p.evaluate(()=>{window.seen=[]; new MutationObserver(()=>seen.push(+document.querySelector('#view').dataset.frame)).observe(document.querySelector('#view'),{attributes:true,attributeFilter:['data-frame']})});
+    await p.locator('#next').click();await wait(450);
+    const during=await p.evaluate(()=>seen.filter(f=>f>394&&f<425));
+    assert(during.length>=5,'rolling frames must be visible while travelling to the bottle');
+    console.log(during.length,'distinct roll updates');
+  }
   await p.locator('#credits').click();await p.keyboard.press('Escape');
   await p.keyboard.press('End');await wait(450);
   await p.keyboard.press('ArrowLeft');await wait(300);
@@ -43,7 +58,15 @@ const stops=[0,100,200,300,450];
     await wait(32);
     await jump(4);await jump(1);await p.goBack();await wait(450);
     await p.setViewportSize({width:height,height:width});await wait(450);
-    await p.waitForFunction(w=>document.querySelector('canvas').width===w,height/width<.8?540:1600);
+    await p.waitForFunction(w=>document.querySelector('canvas').width===w,height/width<.8?720:1600);
+    await scroll(401);await wait(401);
+    await p.setViewportSize({width,height});
+    await p.waitForFunction(w=>document.querySelector('canvas').width===w,width/height<.8?720:1600);
+    await wait(401);
+  }
+  if(mode==='blocked'){
+    await p.evaluate(()=>scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*.43));
+    await wait(200);
   }
   assert.deepEqual(errors,[]);
   console.log(mode,'passed',movies.length,'movie requests');

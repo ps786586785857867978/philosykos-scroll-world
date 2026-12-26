@@ -15,6 +15,7 @@
   const legAt = f => Math.min(3, stops.filter(n => n <= f).length - 1);
   const dist = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
   const frameAt = () => Math.round(clamp(scrollY / dist()) * last);
+  let travelHeight = dist();
   let frame = 0, active = -1, painted = -1, pending = 0, version = 0;
   let stills = [], clips = [], requested = null;
   let mediaSuffix = '';
@@ -34,6 +35,10 @@
     ctx.drawImage(image, 0, 0, w, h);
     painted = actual;
     canvas.dataset.frame = actual;
+    $('#opening').hidden=true;
+    const reveal=clamp((actual-335)/42);
+    canvas.style.setProperty('--reveal',reveal);
+
     const i = nearest(actual);
     if (active !== i) {
       active = i;
@@ -60,11 +65,12 @@
   function load(i) {
     if (i<0 || i>=4 || reduced.matches || clips[i]) return;
     const gen = version, v = document.createElement('video');
-    const clip = clips[i] = {v, gen, url:null, controller:new AbortController(), failed:false, seeking:null};
+    const clip = clips[i] = {v, url:null, controller:new AbortController(), failed:false, seeking:null};
     v.muted = v.playsInline = true;
     v.preload = 'auto';
     const fail = () => {
       if (gen!==version) return;
+      clearTimeout(clip.timeout);
       clip.failed = true;
       queue();
     };
@@ -74,6 +80,7 @@
     v.addEventListener('seeked', () => {
       // Keep exactly one seek in flight. If a gesture reversed, discard its old result.
       if (gen !== version) return;
+      clearTimeout(clip.timeout);
       const done = clip.seeking;
       clip.seeking = null;
       if (done !== null && legAt(frame) === i && !stops.includes(frame) &&
@@ -96,6 +103,13 @@
 
   function render() {
     pending=0;
+    // Rotation can clamp scrollY before the resize event. Keep the last timeline
+    // position even between chapters, without fighting small browser toolbar changes.
+    const height=dist();
+    if (Math.abs(height-travelHeight)>travelHeight*.05 && !flight) {
+      scrollTo(0,height*(requested===null ? frame : stops[requested])/last);
+    }
+    travelHeight=height;
     const previous=frame;
     frame=frameAt();
     const i=nearest(frame), leg=legAt(frame);
@@ -121,6 +135,13 @@
     const time=(frame-stops[leg]+.25)/fps;
     if (Math.abs(v.currentTime-time)<.0001) {show(v,frame);return;}
     clip.seeking=frame;
+    // A stalled platform decoder must never strand a chapter on another shot.
+    clip.timeout=setTimeout(()=>{
+      if (clips[leg]!==clip || clip.seeking===null) return;
+      clip.failed=true;
+      clip.seeking=null;
+      queue();
+    },1800);
     try { v.currentTime=time; }
     catch { clip.seeking=null; clip.failed=true; poster(i); }
   }
@@ -129,6 +150,7 @@
     version++;
     for (const clip of clips) {
       if (!clip) continue;
+      clearTimeout(clip.timeout);
       clip.controller.abort();
       clip.v.removeAttribute('src');
       clip.v.load();
@@ -217,7 +239,7 @@
   history.scrollRestoration='manual';
   addEventListener('popstate',followHash);
   addEventListener('scroll',()=>{
-    if(!flight && requested!==null && frameAt()!==stops[requested]) {
+    if(!flight && requested!==null && dist()===travelHeight && frameAt()!==stops[requested]) {
       requested=null;
       if(location.hash)history.replaceState(null,'',location.pathname+location.search);
     }
