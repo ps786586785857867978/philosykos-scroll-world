@@ -13,7 +13,7 @@ button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offs
 button:disabled{opacity:.42;cursor:default}
 svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .defs,.sr{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
-#walk{height:1300vh;height:1300svh}
+#walk{height:1600vh;height:1600svh;min-height:9600px}
 .stage{position:fixed;inset:0;isolation:isolate;overflow:hidden}
 #opening img,#view,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-3}
 #view{z-index:-2}
@@ -129,9 +129,9 @@ noscript{position:fixed;bottom:10vh;left:5vw}
   nav b{display:block}
   .discover{margin-top:5px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}#walk{height:500svh}}
-@media(max-aspect-ratio: 4/5){
-  #view{height:max(min(100%,125vw),calc(100% - var(--reveal,0)*24%));mask-image:linear-gradient(black calc(100% - var(--reveal,0)*19%),rgba(0,0,0,calc(1 - var(--reveal,0))))}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#walk{height:500svh;min-height:0}}
+@media(max-aspect-ratio: 1/1){
+  #view{height:max(min(100%,100vw),calc(100% - var(--reveal,0)*26%));mask-image:linear-gradient(black calc(100% - var(--reveal,0)*19%),rgba(0,0,0,calc(1 - var(--reveal,0))))}
   .shade{opacity:calc(1 - var(--reveal,0)*.20)}
 }
 @media(min-aspect-ratio: 2/1){
@@ -139,3 +139,10 @@ noscript{position:fixed;bottom:10vh;left:5vw}
 }
 .stage.waiting #hint-text{font-size:0;letter-spacing:0}
 .stage.waiting #hint-text:after{content:'Loading the grove…';font-size:10px;letter-spacing:.18em}
+
+@media(aspect-ratio > 1/1) and (min-width:851px), (max-height:540px) and (orientation:landscape){
+  .stage[data-chapter="5"] #copy{top:16%;bottom:auto;text-shadow:0 2px 12px #100f0499}
+  #copy section:last-child .eyebrow{display:none}
+  #copy section:last-child h2{font-size:min(6.3vw,9vh)}
+  #copy section:last-child .discover{margin-top:5px}
+}

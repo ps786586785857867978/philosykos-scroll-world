@@ -93,14 +93,33 @@ def transform(poses):
     f=np.stack([np.sin(yaw)*np.cos(pitch),np.cos(yaw)*np.cos(pitch),np.sin(pitch)],1)
     u=np.cross(r,f)
     return np.column_stack([poses[:,:3],poses[:,5],r,yaw*0,u,yaw*0,f,yaw*0]).astype('f')
+def portrait_frames():
+    # Calibrated against the narrow crop. The canopy and foreground cross
+    # a phone screen at a different speed. Keep each landmark frame fixed.
+    keys=[
+        (0,0.00),(14,10.18),(28,20.74),(42,32.32),(56,44.52),
+        (70,56.68),(84,70.39),(98,86.33),(112,102.13),(126,117.64),
+        (140,132.82),(154,147.26),(168,160.89),(182,174.26),(196,189.49),
+        (210,208.29),(218,218.00),(238,234.57),(252,247.57),(266,263.43),
+        (280,281.90),(294,299.74),(308,315.51),(322,329.39),(336,341.83),
+        (350,353.87),(364,366.30),(378,379.19),(391,391.00),(406,408.03),
+        (420,423.94),(434,438.70),(448,451.28),(462,461.54),(476,471.09),
+        (490,482.68),(504,497.05),(518,510.84),(532,525.37),(546,540.26),
+        (560,553.69),(574,566.38),(588,580.76),(602,598.78),(616,615.18),
+        (632,632.00),(644,643.93),(658,656.84),(672,668.98),(686,680.56),
+        (700,691.85),(714,703.26),(728,714.98),(742,727.86),(756,743.04),
+        (770,760.06),(784,778.03),(800,800.00),(810,810),(899,899),
+    ]
+    f=np.arange(LENGTH)
+    return np.where(f<810,spline(keys,f)[:,0],f)
 def cameras(portrait=False):
-    u=timing()
+    u=timing(portrait)
     p=design(u)
     if portrait:
         t=np.clip((u-540)/62,0,1)
         p[:,5]*=1-.386*t*t*(3-2*t)
     return transform(p)
-def timing():
+def timing(portrait=False):
     # Monotone inverse of smoothed image travel measured in the pilot.
     # Retain a gradual deceleration while the shell settles.
     keys=[
@@ -123,7 +142,7 @@ def timing():
         [767.231, 569.566], [779.972, 576.126], [792.275, 583.312], [807.0, 594.381],
         [828.0, 607.0], [861.0, 624.0], [899.0, 650.0],
     ]
-    return spline(keys,np.arange(LENGTH))[:,0]
+    return spline(keys,portrait_frames() if portrait else np.arange(LENGTH))[:,0]
 if __name__=='__main__':
     cameras().tofile('trip/camera.bin')
     cameras(True).tofile('trip/vertical.bin')

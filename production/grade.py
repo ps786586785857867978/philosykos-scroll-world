@@ -2,7 +2,7 @@
 from pathlib import Path
 import cv2 as cv,numpy as np,sys,os
 from route import timing
-clock=timing()
+clock=timing(bool(os.getenv('PORTRAIT')))
 cv.setNumThreads(3)
 out=Path('portrait' if os.getenv('PORTRAIT') else 'cine')
 out.mkdir(exist_ok=True)

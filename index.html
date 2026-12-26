@@ -8,8 +8,8 @@
   <title>Philosykos — A walk through the fig grove</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="public/type/cormorant.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="public/grove/1.webp" as="image" media="(min-aspect-ratio: 4/5)">
-  <link rel="preload" href="public/grove/1-p.webp" as="image" media="(aspect-ratio < 4/5)">
+  <link rel="preload" href="public/grove/1.webp" as="image" media="(aspect-ratio > 1/1)">
+  <link rel="preload" href="public/grove/1-p.webp" as="image" media="(aspect-ratio <= 1/1)">
   <link rel="stylesheet" href="styles.css">
   <script defer src="public/grove/frames.js"></script>
   <script defer src="player.js"></script>
@@ -24,7 +24,7 @@
   </svg>
   <main id="walk" aria-label="Philosykos, a walk in five chapters">
     <div class="stage">
-      <picture id="opening"><source media="(aspect-ratio < 4/5)" srcset="public/grove/1-p.webp"><img alt="" src="public/grove/1.webp" fetchpriority="high"></picture>
+      <picture id="opening"><source media="(aspect-ratio <= 1/1)" srcset="public/grove/1-p.webp"><img alt="" src="public/grove/1.webp" fetchpriority="high"></picture>
       <canvas id="view" aria-hidden="true"></canvas>
       <div class="shade"></div>
       <header>

@@ -4,12 +4,15 @@ const assert=require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try {
-    const p=await browser.newPage({viewport:{width:1440,height:900}});
+    const phone=process.env.PHONE==='1';
+    const viewport=phone ? {width:390,height:844} : {width:1440,height:900};
+    const p=await browser.newPage({viewport,isMobile:phone,hasTouch:phone});
     const errors=[];
     p.on('pageerror',e=>errors.push(String(e)));
     const url=process.env.SITE_URL || 'http://127.0.0.1:4189/';
     await p.goto(url);
     await p.waitForFunction(()=>document.querySelector('#view').dataset.frame==='0');
+    assert.equal(await p.locator('#view').evaluate(canvas=>canvas.width),phone?720:1600);
     for (const reverse of [false,true]) {
       const shown=await p.evaluate(async reverse=>{
         const events=[],canvas=document.querySelector('#view');
@@ -33,7 +36,7 @@ const assert=require('node:assert/strict');
       },reverse);
       assert(shown.length>110,'insufficient frames during native scroll');
       assert(shown.every(([n,name],i)=>name!=='HTMLImageElement'&&(!i||(reverse?n<shown[i-1][0]:n>shown[i-1][0]))),'unexpected still or direction change');
-      assert.equal(shown.at(-1)[0],reverse?0:719);
+      assert.equal(shown.at(-1)[0],reverse?0:899);
       const gaps=shown.slice(1).map(([n,name,time],i)=>time-shown[i][2]);
       const longest=gaps.indexOf(Math.max(...gaps));
       console.log('longest interval between frames',shown[longest][0],shown[longest+1][0],'p95',Math.round(gaps.slice().sort((a,b)=>a-b)[Math.floor(gaps.length*.95)]),'ms');

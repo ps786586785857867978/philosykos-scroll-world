@@ -3,13 +3,13 @@
   const $ = sel => document.querySelector(sel);
   const links = [...document.querySelectorAll('nav a')];
   const chapters = [...document.querySelectorAll('#copy section')];
-  const stops = [0, 160, 320, 480, 719];
-  const cuts = [80, 240, 400, 580];
+  const stops = [0, 218, 391, 632, 899];
+  const cuts = stops.slice(1).map((end,i) => Math.round((end+stops[i])/2));
   const last = stops.at(-1);
   const canvas = $('#view'), ctx = canvas.getContext('2d');
   const dialog = $('#details');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const portrait = matchMedia('(aspect-ratio < 4/5)');
+  const portrait = matchMedia('(aspect-ratio <= 1/1)');
   const clamp = n => Math.min(1, Math.max(0, n));
   const nearest = f => cuts.filter(c => f >= c).length;
   const legAt = f => Math.min(3, stops.filter(n => n <= f).length - 1);
@@ -44,7 +44,8 @@
     if ($('#hint-text').textContent !== hint) $('#hint-text').textContent=hint;
     canvas.dataset.frame = actual;
     $('#opening').hidden=true;
-    const reveal=clamp((actual-546)/50);
+    const u=clamp((actual-680)/130);
+    const reveal=u*u*(3-2*u);
     $('.stage').style.setProperty('--reveal',reveal);
 
     const i = nearest(actual);
@@ -60,7 +61,7 @@
       $('#announce').textContent = links[i].getAttribute('aria-label');
     }
     const distance = Math.abs(actual - stops[i]);
-    const opacity = reduced.matches ? 1 : clamp((i === 4 ? 35 : 68) / 29 - distance / 29);
+    const opacity = reduced.matches ? 1 : clamp(((i === 4 ? 38 : 78) - distance) / 30);
     $('#copy').style.opacity = opacity;
     $('#copy').inert = opacity < .45;
   }
@@ -129,9 +130,9 @@
     // Keep an outstanding request while it still lies between here and the
     // target. A reversal invalidates it immediately. Never queue stale gestures.
     if (waiting===null || (waiting-painted)*direction<=0 || (frame-waiting)*direction<0) {
-      const dt=Math.max(9,Math.min(40,now-lastPaint));
+      const dt=Math.max(9,Math.min(24,now-lastPaint));
       const distance=Math.abs(frame-painted);
-      const step=flight || painted<0 ? distance : Math.min(24,Math.ceil(distance*(1-Math.exp(-dt/47))));
+      const step=flight || painted<0 ? distance : Math.min(24,Math.ceil(distance*(1-Math.exp(-dt/61))));
       waiting=painted+direction*step;
     }
     const leg=legAt(waiting);
@@ -205,8 +206,8 @@
     if(f===target) return go(i);
     cancelFlight();
     const distance=Math.abs(target-f);
-    const duration=walk ? Math.min(5150,Math.max(330,distance*24))
-                        : Math.min(3950,480+distance*7);
+    const duration=walk ? Math.max(330,distance*25)
+                        : Math.min(5100,Math.max(340,distance*15.5));
     requested=null;
     direct=false;
     waiting=null;
@@ -218,7 +219,11 @@
       if (Math.abs(frameAt()-painted)<9) elapsed+=Math.max(0,Math.min(45,now-previous));
       previous=now;
       const t=clamp(elapsed/duration);
-      const progress=t*.38+t*t*(3-2*t)*.62;
+      // Only ramp at the ends. Keep the speed through the grove uniform.
+      const ramp=Math.min(.09,240/duration);
+      const edge=Math.min(t,1-t);
+      const travel=(edge<ramp ? edge*edge/(2*ramp) : edge-ramp/2)/(1-ramp);
+      const progress=t<.5 ? travel : 1-travel;
       if(t>=1 || distance*(1-progress)<.52) return go(i,true,false);
       scrollTo(0,dist()*(f+(target-f)*progress)/last);
       flight=requestAnimationFrame(advance);

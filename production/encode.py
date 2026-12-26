@@ -1,15 +1,15 @@
 """Encode four independently downloadable sections from a single uninterrupted 900-frame take."""
 from pathlib import Path
 import cv2 as cv,numpy as np,sys,json,subprocess as sp,os
-from route import STOPS,spline
+from route import STOPS,spline,portrait_frames
 out=Path(os.environ.get('MOVIES',Path(__file__).resolve().parents[1]/'public'/'grove'))
 out.mkdir(exist_ok=True,parents=True)
 cv.setNumThreads(2)
 # Track the trunk and path. In the last approach, use a second lens on the same camera.
 centers=spline([(0,.576),(42,.548),(83,.497),(158,.484),(218,.506),(268,.488),
                 (316,.494),(391,.504),(490,.505),(569,.508),(632,.541),
-                (678,.516),(710,.491),(748,.509),(777,.513),(810,.471),
-                (835,.429),(855,.446),(888,.48),(899,.48)],np.arange(900)).ravel()
+                (678,.516),(710,.491),(748,.509),(771,.512),(803,.481),
+                (832,.467),(856,.466),(899,.466)],portrait_frames()).ravel()
 def pipe(name,w,crf):
     return sp.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{w}x900','-r','30','-i','-','-an','-vcodec','libx264','-preset','veryfast','-threads','3','-pix_fmt','yuv420p','-crf',str(crf),'-g','6','-keyint_min','6','-sc_threshold','0','-bf','0','-movflags','+faststart',str(out/name)],stdin=sp.PIPE)
 def index(name):
@@ -31,7 +31,7 @@ def leg(i):
     for f in range(start,end+1):
         im=cv.imread(f'cine/{f:04d}.jpg')
         x=np.clip(centers[f]*1600,360,1240)
-        vertical=cv.imread(f'portrait/{f:04d}.jpg') if f>=700 else im
+        vertical=cv.imread(f'portrait/{f:04d}.jpg')
         small=cv.getRectSubPix(vertical,(720,900),(x-.5,449.5))
         if f in (start,end):
             num=STOPS.index(f)+1

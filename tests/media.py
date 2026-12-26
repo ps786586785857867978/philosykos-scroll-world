@@ -5,7 +5,7 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]/'public'/'grove'
 for suffix,width in [('',1600),('-p',720)]:
     last=None
-    for i,expected in enumerate([161,161,161,240],1):
+    for i,expected in enumerate([219,174,242,268],1):
         name=f'{i}{suffix}.mp4'
         v=cv.VideoCapture(str(root/name))
         assert v.isOpened() and abs(v.get(cv.CAP_PROP_FPS)-30)<.01

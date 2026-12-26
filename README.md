@@ -1,6 +1,6 @@
 # Philosykos · A walk through the fig grove
 
-A student project following the scent of a fig tree from the first leaves to the perfume bottle. Scroll forward or backward along a single camera track through the Blender grove. The coconut rolls along the stone and out of frame as the bottle comes into focus.
+A student project following the scent of a fig tree from the first leaves to the perfume bottle. Scroll forward or backward along a single camera track through the Blender grove. A coconut rolls into view from behind a rock and settles beside the perfume.
 
 [Repository](https://github.com/ps786586785857867978/philosykos-scroll-world) · [GitHub Pages](https://ps786586785857867978.github.io/philosykos-scroll-world/)
 
@@ -14,11 +14,11 @@ Scroll or swipe in either direction. Choose a chapter to travel to it. Use the l
 
 ## Playback
 
-The same 95 metre tracking shot runs from hanging figs, up and over the crest, through the orchard and down to the bottle. Native scroll position maps to 720 frames at 30 fps. Chapter controls animate that same scroll position. Manual gestures cancel the guided motion. A short smoothing interval absorbs individual mouse wheel ticks. The canvas and text are updated together, using the frame that was actually drawn.
+The same 95 metre tracking shot runs from beneath the canopy of the first tree, up and over the crest, through the orchard and down to the bottle. Native scroll position maps to 900 frames at 30 fps. Chapter controls animate that same scroll position. Manual gestures cancel the guided motion. A short smoothing interval absorbs individual mouse wheel ticks. The canvas and text are updated together, using the frame that was actually drawn.
 
-The footage is split for delivery at frames 160, 320 and 480. Adjacent clips share a single source frame at each join. H.264 keyframes are spaced six frames apart. On a secure site or localhost, supported browsers can start decoding groups of frames using WebCodecs as the bytes arrive. A small cache keeps nearby samples available in both directions. Browsers without WebCodecs seek in the same movies with HTML video. Chapter stills support entry, reduced motion and unavailable movies. A reduced-motion preference skips all movie requests.
+The footage is split for delivery at frames 218, 391 and 632. Adjacent clips share a single source frame at each join. H.264 keyframes are spaced six frames apart. On a secure site or localhost, supported browsers can start decoding groups of frames using WebCodecs as the bytes arrive. A small cache keeps nearby samples available in both directions. Browsers without WebCodecs seek in the same movies with HTML video. Chapter stills support entry, reduced motion and unavailable movies. A reduced-motion preference skips all movie requests.
 
-Desktop video is 1600 × 900. Portrait video uses a 720 × 900 crop that follows the path, the coconut and the label. The full route transfers about 54 MB of desktop video or 24 MB of portrait video. No audio is included.
+Desktop video is 1600 × 900. Portrait video uses a 720 × 900 crop that follows the path. The portrait camera follows the same route with its own speed adjustment between stops. Its lens widens for the arrival at the stone. The full route transfers about 69 MB of desktop video or 28 MB of portrait video. No audio is included.
 
 ## Sources and production
 
@@ -36,4 +36,6 @@ With Playwright installed and Chrome available, run `node tests/walk.cjs` while 
 
 Run `python3 tests/media.py` with NumPy and OpenCV installed to decode both sets of clips, check frame counts and sizes, screen for blank frames and compare the joins.
 
-Run `node tests/sweep.cjs` to scroll down and back at speed. It records every source drawn to the canvas, checks direction, fails if a still is inserted during motion and reports the time between draws. The rotation test in `walk.cjs` deliberately blocks the final portrait still to exercise the matching video frame.
+Run `python3 tests/pace.py` to estimate the variation in visible motion across the main walk. It uses optical flow to compare groups of 25 frames, checks for sudden jumps and tests the final slowdown separately.
+
+Run `node tests/sweep.cjs` to scroll down and back at speed. Set `PHONE=1` for the portrait test. It records every source drawn to the canvas, checks direction, fails if a still is inserted during motion and reports the time between draws. The rotation test in `walk.cjs` deliberately blocks the final portrait still to exercise the matching video frame.
