@@ -1,6 +1,6 @@
 """One continuous lane, shared by the Blender preview and the offline renderer."""
 import numpy as np
-from motion import pose
+from motion import macro_pose
 STOPS=[0,160,320,480,719]
 MACRO=600
 def path(y):
@@ -63,7 +63,7 @@ def cameras():
     u=np.cross(r,f)
     out=np.column_stack([poses[:,:3],poses[:,5],r,yaw*0,u,yaw*0,f,yaw*0])
     for i in range(332,451):
-        x,y,z,l=pose(4,i)
+        x,y,z,l=macro_pose(i)
         a=out[MACRO].copy()
         a[:3]+=x*r[-1]+y*u[-1]+z*f[-1]
         a[3]*=l

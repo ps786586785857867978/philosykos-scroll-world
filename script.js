@@ -3,9 +3,9 @@
   const $ = sel => document.querySelector(sel);
   const links = [...document.querySelectorAll('nav a')];
   const chapters = [...document.querySelectorAll('#copy section')];
-  const stops = [0, 100, 200, 300, 450];
-  const cuts = [50, 150, 250, 353];
-  const last = stops.at(-1), fps = 30;
+  const stops = [0, 160, 320, 480, 719];
+  const cuts = [80, 240, 400, 580];
+  const last = stops.at(-1);
   const canvas = $('#view'), ctx = canvas.getContext('2d');
   const dialog = $('#details');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,7 +16,7 @@
   const dist = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
   const frameAt = () => Math.round(clamp(scrollY / dist()) * last);
   let travelHeight = dist();
-  let frame = 0, active = -1, painted = -1, pending = 0, version = 0;
+  let frame = 0, active = -1, painted = -1, pending = 0, waiting = null, lastPaint = 0, direct = true;
   let stills = [], clips = [], requested = null;
   let mediaSuffix = '';
   const src = (i,ext) => 'public/grove/' + (i+1) + mediaSuffix + '.' + ext;
@@ -25,8 +25,8 @@
   // Commit a frame and its caption together. Never clear a good frame to wait for media.
   function show(image, actual) {
     if (actual === painted) return;
-    const w = image.videoWidth || image.naturalWidth;
-    const h = image.videoHeight || image.naturalHeight;
+    const w = image.displayWidth || image.videoWidth || image.naturalWidth;
+    const h = image.displayHeight || image.videoHeight || image.naturalHeight;
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
@@ -34,10 +34,18 @@
     }
     ctx.drawImage(image, 0, 0, w, h);
     painted = actual;
+    lastPaint = performance.now();
+    const leg=legAt(actual);
+    $('nav').style.setProperty('--progress', (leg + (actual-stops[leg])/(stops[leg+1]-stops[leg]))/4);
+    $('#prev').disabled = actual===0;
+    $('#next').disabled = actual===last;
+    $('#hint').classList.toggle('restart',actual===last);
+    const hint = actual===last ? 'Walk again' : actual===0 ? 'Scroll to explore' : 'Keep walking';
+    if ($('#hint-text').textContent !== hint) $('#hint-text').textContent=hint;
     canvas.dataset.frame = actual;
     $('#opening').hidden=true;
-    const reveal=clamp((actual-335)/42);
-    canvas.style.setProperty('--reveal',reveal);
+    const reveal=clamp((actual-546)/50);
+    $('.stage').style.setProperty('--reveal',reveal);
 
     const i = nearest(actual);
     if (active !== i) {
@@ -52,123 +60,115 @@
       $('#announce').textContent = links[i].getAttribute('aria-label');
     }
     const distance = Math.abs(actual - stops[i]);
-    const opacity = reduced.matches ? 1 : clamp((i === 4 ? 34 : 43) / 20 - distance / 20);
+    const opacity = reduced.matches ? 1 : clamp((i === 4 ? 35 : 68) / 29 - distance / 29);
     $('#copy').style.opacity = opacity;
     $('#copy').inert = opacity < .45;
   }
 
   function poster(i) {
-    const img = stills[i];
-    if (img?.complete && img.naturalWidth) show(img,stops[i]);
+    if (!stills[i]) {
+      const img=stills[i]=new Image();
+      img.onload=img.onerror=queue;
+      img.src=src(i,'webp');
+    }
+    const img=stills[i];
+    if (img.complete && img.naturalWidth) show(img,stops[i]);
+    else if (!reduced.matches && img.complete) {
+      const leg=legAt(stops[i]);
+      load(leg);
+      const movie=clips[leg].sample(stops[i]-stops[leg],0);
+      if (movie) show(movie,stops[i]);
+    }
   }
 
   function load(i) {
     if (i<0 || i>=4 || reduced.matches || clips[i]) return;
-    const gen = version, v = document.createElement('video');
-    const clip = clips[i] = {v, url:null, controller:new AbortController(), failed:false, seeking:null};
-    v.muted = v.playsInline = true;
-    v.preload = 'auto';
-    const fail = () => {
-      if (gen!==version) return;
-      clearTimeout(clip.timeout);
-      clip.failed = true;
-      queue();
-    };
-    v.addEventListener('error', fail);
-    v.addEventListener('loadeddata', queue);
-    v.addEventListener('canplay', queue);
-    v.addEventListener('seeked', () => {
-      // Keep exactly one seek in flight. If a gesture reversed, discard its old result.
-      if (gen !== version) return;
-      clearTimeout(clip.timeout);
-      const done = clip.seeking;
-      clip.seeking = null;
-      if (done !== null && legAt(frame) === i && !stops.includes(frame) &&
-          (done===frame || (Math.abs(done-frame)<14 && (done-painted)*(frame-done)>=0))) {
-        show(v,done);
-      }
-      queue();
-    });
-    // file:// previews cannot fetch local blobs. Direct media URLs work there.
-    if (location.protocol==='file:') { v.src = src(i,'mp4'); return; }
-    fetch(src(i,'mp4'),{signal:clip.controller.signal}).then(response => {
-      if (!response.ok) throw Error(response.status);
-      return response.blob();
-    }).then(blob => {
-      if (gen!==version) return;
-      clip.url=URL.createObjectURL(blob);
-      v.src=clip.url;
-    }).catch(fail);
+    clips[i]=new FrameTrack(src(i,'mp4'),queue);
   }
 
-  function render() {
+  let loadNotice=0;
+  function buffering(pause) {
+    if (!pause) {
+      clearTimeout(loadNotice);
+      loadNotice=0;
+      $('.stage').classList.remove('waiting');
+    } else if (!loadNotice) {
+      loadNotice=setTimeout(()=>$('.stage').classList.add('waiting'),350);
+    }
+  }
+
+  function render(now) {
     pending=0;
-    // Rotation can clamp scrollY before the resize event. Keep the last timeline
-    // position even between chapters, without fighting small browser toolbar changes.
     const height=dist();
     if (Math.abs(height-travelHeight)>travelHeight*.05 && !flight) {
       scrollTo(0,height*(requested===null ? frame : stops[requested])/last);
     }
     travelHeight=height;
-    const previous=frame;
     frame=frameAt();
-    const i=nearest(frame), leg=legAt(frame);
-    const done = frame===last;
-    $('nav').style.setProperty('--progress', (leg + (frame-stops[leg])/(stops[leg+1]-stops[leg]))/4);
-    $('#prev').disabled = frame===0;
-    $('#next').disabled = done;
-    $('#hint').classList.toggle('restart',done);
-    const hint = done ? 'Walk again' : frame === 0 ? 'Scroll to explore' : 'Keep walking';
-    if ($('#hint-text').textContent !== hint) $('#hint-text').textContent=hint;
-    if (reduced.matches) { poster(i); return; }
+    if (reduced.matches) { poster(nearest(frame));return; }
+
+    const dest=legAt(frame);
+    load(dest);
+    if(frame-stops[dest]>32) load(dest+1);
+    if(frame-stops[dest]<80) load(dest-1);
+
+    // Stills are only for entry, explicit instant jumps or unavailable movies.
+    // Never insert a poster on the way through a chapter boundary.
+    if (direct || painted<0) {
+      direct=false;
+      waiting=null;
+      buffering(false);
+      if (stops.includes(frame)) {
+        poster(nearest(frame));
+        if (painted!==frame) direct=true;
+        return;
+      }
+    }
+    if (painted===frame) {waiting=null;buffering(false);return;}
+    const direction=Math.sign(frame-painted);
+    // Keep an outstanding request while it still lies between here and the
+    // target. A reversal invalidates it immediately. Never queue stale gestures.
+    if (waiting===null || (waiting-painted)*direction<=0 || (frame-waiting)*direction<0) {
+      const dt=Math.max(9,Math.min(40,now-lastPaint));
+      const distance=Math.abs(frame-painted);
+      const step=flight || painted<0 ? distance : Math.min(24,Math.ceil(distance*(1-Math.exp(-dt/47))));
+      waiting=painted+direction*step;
+    }
+    const leg=legAt(waiting);
     load(leg);
-    if (frame-stops[leg] > 28) load(leg+1);
-    if (frame-stops[leg] < 68) load(leg-1);
-    const clip=clips[leg], v=clip.v;
-    if (stops.includes(frame) || clip.failed || v.readyState<2 && clip.seeking===null) {
-      poster(i);
+    const clip=clips[leg];
+    if (clip.failed) {
+      waiting=null;
+      buffering(false);
+      poster(nearest(frame));
       return;
     }
-    if (painted===frame || clip.seeking!==null || v.seeking) return;
-    if (Math.abs(frame-previous)>40 && nearest(painted)!==i) poster(i);
-    // Seek inside the frame interval, away from a floating-point boundary.
-    const time=(frame-stops[leg]+.25)/fps;
-    if (Math.abs(v.currentTime-time)<.0001) {show(v,frame);return;}
-    clip.seeking=frame;
-    // A stalled platform decoder must never strand a chapter on another shot.
-    clip.timeout=setTimeout(()=>{
-      if (clips[leg]!==clip || clip.seeking===null) return;
-      clip.failed=true;
-      clip.seeking=null;
-      queue();
-    },1800);
-    try { v.currentTime=time; }
-    catch { clip.seeking=null; clip.failed=true; poster(i); }
+    const image=clip.sample(waiting-stops[leg],direction);
+    if (!image) {buffering(true);return;}
+    buffering(false);
+    show(image,waiting);
+    waiting=null;
+    if (painted!==frame) queue();
+    // Discard decoded GPU surfaces in inactive sections. Their compressed
+    // buffers remain available for an immediate reverse journey.
+    clips.forEach((c,j)=>{
+      if(j!==leg && !c.busy && c.cache.size) c.releaseFrames();
+    });
   }
 
   function reset() {
-    version++;
-    for (const clip of clips) {
-      if (!clip) continue;
-      clearTimeout(clip.timeout);
-      clip.controller.abort();
-      clip.v.removeAttribute('src');
-      clip.v.load();
-      if (clip.url) URL.revokeObjectURL(clip.url);
-    }
+    for (const clip of clips) clip?.close();
     clips=[];
+    waiting=null;
+    buffering(false);
     painted=-1;
+    direct=true;
     mediaSuffix=portrait.matches?'-p':'';
-    stills=stops.map((_,i) => {
-      const img=new Image();
-      img.onload=queue;
-      img.src=src(i,'webp');
-      return img;
-    });
+    stills=[];
     queue();
   }
 
-  // Only an explicit step animates the page. A wheel, touch or keyboard input immediately takes over.
+  // Only explicit navigation animates the page. A wheel, touch or keyboard input immediately takes over.
   let flight = 0;
   function cancelFlight() {
     cancelAnimationFrame(flight);
@@ -177,11 +177,12 @@
   for(const name of ['wheel','touchstart','pointerdown','keydown']) {
     addEventListener(name,cancelFlight,{passive:true});
   }
-  function go(i,record=true) {
+  function go(i,record=true,instant=true) {
     cancelFlight();
     if (i<0 || i>=links.length) return;
     if (dialog.open) dialog.close();
     if (record && location.hash!==links[i].hash) history.pushState(null,'',links[i].hash);
+    direct=instant;
     requested=i;
     scrollTo({top:dist()*stops[i]/last,behavior:'instant'});
     queue();
@@ -190,30 +191,47 @@
     const i=links.findIndex(a=>a.hash===location.hash);
     go(i<0?0:i,false);
   }
-  function step(direction,travel=false) {
-    const f=frameAt();
-    const i=direction>0?stops.findIndex(s=>s>f):stops.findLastIndex(s=>s<f);
-    if(i<0) return;
-    if(!travel || reduced.matches) return go(i);
-    const start=performance.now(), target=stops[i];
-    const duration=Math.max(280,Math.abs(target-f)*18);
+  function travelTo(i,walk=false) {
+    if (i<0 || i>=links.length) return;
+    if (dialog.open) dialog.close();
+    if(reduced.matches || painted<0) return go(i);
+    const f=painted,target=stops[i];
+    if(f===target) return go(i);
+    cancelFlight();
+    const distance=Math.abs(target-f);
+    const duration=walk ? Math.min(5150,Math.max(330,distance*24))
+                        : Math.min(3950,480+distance*7);
     requested=null;
+    direct=false;
+    waiting=null;
+    let elapsed=0,previous=performance.now();
     const advance=now=>{
-      const t=clamp((now-start)/duration);
-      if(t>=1) return go(i);
-      scrollTo(0,dist()*(f+(target-f)*t*t*(3-2*t))/last);
+      // Pause guided navigation when a slow connection has not delivered the
+      // next frames. Otherwise the view would jump ahead when loading finishes.
+      if (clips[legAt(frameAt())]?.failed) return go(i);
+      if (Math.abs(frameAt()-painted)<9) elapsed+=Math.max(0,Math.min(45,now-previous));
+      previous=now;
+      const t=clamp(elapsed/duration);
+      const progress=t*.38+t*t*(3-2*t)*.62;
+      if(t>=1 || distance*(1-progress)<.52) return go(i,true,false);
+      scrollTo(0,dist()*(f+(target-f)*progress)/last);
       flight=requestAnimationFrame(advance);
     };
     flight=requestAnimationFrame(advance);
   }
+  function step(direction,walk=false) {
+    const f=painted<0 ? frameAt() : painted;
+    const i=direction>0?stops.findIndex(s=>s>f):stops.findLastIndex(s=>s<f);
+    travelTo(i,walk);
+  }
   document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
     const i=links.findIndex(l=>l.hash===a.hash);
-    if (i>=0) {e.preventDefault();go(i);}
+    if (i>=0) {e.preventDefault();travelTo(i);}
   }));
   $('#prev').onclick=()=>step(-1,true);
   $('#next').onclick=()=>step(1,true);
-  $('#hint').onclick=()=>frameAt()===last?go(0):step(1,true);
+  $('#hint').onclick=()=>painted===last?travelTo(0):step(1,true);
   for(const name of ['notes','credits']){
     $('#'+name).onclick=()=>{
       $('#notes-page').hidden=name!=='notes';

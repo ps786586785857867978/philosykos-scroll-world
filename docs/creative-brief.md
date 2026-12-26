@@ -10,22 +10,22 @@
 | Stop | Frame | View |
 | --- | ---: | --- |
 | First tree | 0 | Three ripe figs frame the sunlit path. |
-| The hill | 100 | A view across the valley introduces the scent of green leaves. |
-| Orchard | 200 | The path enters the rows of trees. The text describes milky sap. |
-| Old tree | 300 | The old trunk in the clearing brings the woody note into focus. |
-| Bottle | 450 | A coconut rolls away across the stone, leaving the perfume and figs in the final composition. |
+| The hill | 160 | A view across the valley introduces the scent of green leaves. |
+| Orchard | 320 | The path enters the rows of trees. The text describes milky sap. |
+| Old tree | 480 | The old trunk in the clearing brings the woody note into focus. |
+| Bottle | 719 | A coconut rolls away across the stone, leaving the perfume and figs in the final composition. |
 
 ## Creative and technical approach
 
 A low evening sun, warm stone, olive foliage and violet fruit carry the visitor from a meadow to a still life. Cream Cormorant Garamond headings sit over the scenery. Small DM Sans labels identify controls. The visitor can pause on any frame. The final product link stays with the bottle. Coconut is a visual cue and is not included in the list of fragrance notes.
 
-The source is a set of five linked Blender scenes. Small camera moves use the Cycles depth passes. Soft, spatially staggered dissolves compress the distance between the planted areas. The scanned coconut rotates across the stone in a separate transparent render. First and last frames of each segment are shared with adjacent segments, then encoded at short keyframe intervals. A separate portrait edit follows the branch and shell before settling on the bottle. See the [production guide](../production/README.md).
+The five Blender locations share one new, permanently planted hillside. The camera starts under a branch, climbs above the tall grass and crests the hill. It descends between two rows of fig trees, emerges into a clearing and follows the old tree down to the perfume. The camera keeps moving as the scanned coconut rolls across the stone. The desktop and portrait edits share one timeline. See the [production guide](../production/README.md).
 
-One HTML canvas, native page scrolling and vanilla JavaScript drive the experience. The player holds the last good frame during a seek. Direct chapter links use the precise landing images. A reduced-motion preference switches the walk to five stills. The site preloads nearby footage only when motion is enabled.
+Native scrolling controls the camera in both directions. The web player holds the last decoded frame during a seek. Chapter links travel along the path and manual input immediately takes over. A reduced-motion preference switches the walk to five stills.
 
 ## Earlier assignment research
 
-The following study and catalog notes come from the original painted prototype. The five-view Blender production supersedes the original media plan.
+The following study and catalog notes come from the original painted prototype. The continuous Blender production supersedes the original media plan.
 
 ## Reference study
 

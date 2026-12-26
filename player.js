@@ -1,0 +1,159 @@
+/* Each movie starts on an IDR and contains only I/P frames in presentation order.
+   frames.js is generated at encode time, so the browser can decode a group of
+   six frames as soon as its bytes arrive. The same MP4 works in a video element. */
+class FrameTrack {
+  constructor(url, wake) {
+    this.url = url;
+    this.wake = wake;
+    this.controller = new AbortController();
+    this.cache = new Map();
+    this.groups = new Map();
+    this.index = window.groveFrames?.[url.split('/').pop()];
+    this.reader = null;
+    this.received = 0;
+    this.progressive = !!(this.index && window.VideoDecoder && window.EncodedVideoChunk);
+    if (location.protocol === 'file:') this.useVideo(url);
+    else this.download();
+  }
+
+  get closed() { return this.controller.signal.aborted; }
+
+  async download() {
+    try {
+      const response = await fetch(this.url, {signal:this.controller.signal});
+      if (!response.ok) throw new Error('Film missing');
+      if (!this.progressive || !response.body) {
+        this.useVideo(URL.createObjectURL(await response.blob()));
+        return;
+      }
+      const reader = response.body.getReader();
+      this.bytes = new Uint8Array(this.index.offsets.at(-1));
+      while (!this.closed) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        // The last MP4 packet can precede container metadata.
+        const n = Math.min(value.length,this.bytes.length-this.received);
+        this.bytes.set(value.subarray(0,n),this.received);
+        this.received += n;
+        if (this.waitUntil && this.received >= this.waitUntil) {
+          this.waitUntil = 0;
+          this.wake();
+        }
+      }
+      if (!this.closed && this.received !== this.bytes.length) this.fallback();
+      this.wake();
+    } catch (e) {
+      if (!this.closed) { this.failed=true; this.wake(); }
+    }
+  }
+
+  releaseFrames() {
+    for (const f of this.cache.values()) f.close();
+    this.cache.clear();
+    this.groups.clear();
+    if (this.reader && this.reader.state !== 'closed') this.reader.close();
+    this.reader = null;
+  }
+
+  close() {
+    this.controller.abort();
+    this.releaseFrames();
+    clearTimeout(this.timeout);
+    if (this.video) {
+      this.video.removeAttribute('src');
+      this.video.load();
+    }
+    if (this.blob) URL.revokeObjectURL(this.blob);
+  }
+
+  fallback() {
+    if (this.closed || !this.progressive) return;
+    this.progressive=false;
+    this.releaseFrames();
+    this.useVideo(this.received===this.bytes.length ?
+      URL.createObjectURL(new Blob([this.bytes],{type:'video/mp4'})) : this.url);
+  }
+
+  useVideo(src) {
+    if (src.startsWith('blob:')) this.blob=src;
+    if (this.closed) { if (this.blob) URL.revokeObjectURL(this.blob); return; }
+    this.progressive=false;
+    const v=this.video=document.createElement('video');
+    v.preload='auto';
+    v.muted=v.playsInline=true;
+    v.addEventListener('loadeddata',this.wake);
+    v.addEventListener('error',()=>{ if (!this.closed) {this.failed=true;this.wake();} });
+    v.addEventListener('seeked',()=>{
+      clearTimeout(this.timeout);
+      this.available=this.seeking;
+      this.seeking=null;
+      this.wake();
+    });
+    v.src=src;
+  }
+
+  decode(group) {
+    const {offsets,codec,description}=this.index;
+    const end=Math.min(group+6,offsets.length-1);
+    if (group<0 || group>=end || this.groups.has(group) || this.busy) return;
+    if (offsets[end]>this.received) { this.waitUntil=offsets[end]; return; }
+    this.busy=true;
+    try {
+      if (!this.reader) {
+        this.reader=new VideoDecoder({
+          output:f=>{
+            if (this.closed || !this.progressive) { f.close();return; }
+            const n=Math.round(f.timestamp*30/1e6);
+            this.cache.get(n)?.close();
+            this.cache.set(n,f);
+          },
+          error:()=>this.fallback()
+        });
+        this.reader.configure({codec,description:new Uint8Array(description),optimizeForLatency:true});
+      }
+      // Three groups cover reversals without accumulating an entire decoded film.
+      if (this.groups.size>=3) {
+        const old=this.groups.keys().next().value;
+        this.groups.delete(old);
+        for(let i=old;i<old+6;i++){
+          this.cache.get(i)?.close();
+          this.cache.delete(i);
+        }
+      }
+      for(let i=group;i<end;i++) {
+        this.reader.decode(new EncodedVideoChunk({
+          type:i===group?'key':'delta',timestamp:Math.round(i*1e6/30),
+          data:this.bytes.subarray(offsets[i],offsets[i+1])
+        }));
+      }
+      this.timeout=setTimeout(()=>this.fallback(),1200);
+      this.reader.flush().then(()=>{
+        clearTimeout(this.timeout);
+        if (!this.progressive || this.closed) return;
+        this.groups.set(group,true);
+        this.busy=false;
+        this.wake();
+      }).catch(()=>this.fallback());
+    } catch { this.fallback(); }
+  }
+
+  // Return a decoded sample synchronously or signal via wake when it is ready.
+  sample(n,direction) {
+    if (this.progressive) {
+      const group=n-n%6;
+      const frame=this.cache.get(n);
+      if (!frame) this.decode(group);
+      else if (direction) {
+        this.decode(group+6*direction);
+      }
+      return frame;
+    }
+    const v=this.video;
+    if (!v || v.readyState<2 || this.seeking!=null || v.seeking) return;
+    if (n===this.available || (!n && !v.currentTime)) return v;
+    this.seeking=n;
+    this.timeout=setTimeout(()=>{this.failed=true;this.wake();},2000);
+    try { v.currentTime=(n+.25)/30; }
+    catch { this.failed=true;this.wake(); }
+  }
+}

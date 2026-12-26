@@ -1,6 +1,6 @@
 # Philosykos · A walk through the fig grove
 
-A student project following the scent of a fig tree from the first leaves to the perfume bottle. Scroll forward or backward through five connected Blender views. The coconut rolls along the stone and out of frame as the bottle comes into focus.
+A student project following the scent of a fig tree from the first leaves to the perfume bottle. Scroll forward or backward along a single camera track through the Blender grove. The coconut rolls along the stone and out of frame as the bottle comes into focus.
 
 [Repository](https://github.com/ps786586785857867978/philosykos-scroll-world) · [GitHub Pages](https://ps786586785857867978.github.io/philosykos-scroll-world/)
 
@@ -10,13 +10,15 @@ Run `python3 -m http.server 4189 --bind 127.0.0.1` from the repository root and 
 
 ## Controls
 
-Scroll or swipe in either direction. Choose a chapter to go straight to its still frame. Use the lower arrows or the walking cue to travel through one segment. Wheel or touch input interrupts that movement. Left and right arrow keys jump between stops. Home and End go to the first tree and the bottle. The notes panel links to the locations that illustrate each fragrance note. Escape closes either panel.
+Scroll or swipe in either direction. Choose a chapter to travel to it. Use the lower arrows or the walking cue for a slower, guided walk through one segment. Wheel or touch input interrupts that movement. Left and right arrow keys move between stops. Home and End go to the first tree and the bottle. The notes panel links to the locations that illustrate each fragrance note. Escape closes either panel.
 
 ## Playback
 
-Four 30 fps H.264 clips cover frames 0–450. Every adjacent pair uses the same source frame at its join. Each stop has a separate WebP still. The player draws decoded frames to one canvas and groups scroll events by animation frame. A decoder gets one outstanding seek at a time. When it finishes, the player checks the latest requested frame and discards results from an obsolete segment. A direct jump uses the chapter still so it never has to decode the intervening sections.
+The same 95 metre tracking shot runs from hanging figs, up and over the crest, through the orchard and down to the bottle. Native scroll position maps to 720 frames at 30 fps. Chapter controls animate that same scroll position. Manual gestures cancel the guided motion. A short smoothing interval absorbs individual mouse wheel ticks. The canvas and text are updated together, using the frame that was actually drawn.
 
-Desktop movies are 1600 × 900 with a keyframe every eight frames. Portrait movies are 720 × 900 with a keyframe every four frames and a separate framing path. The current clip and nearby clips load as local blobs. Reduced motion skips movie requests entirely. The same stills provide the fallback for unavailable videos. No audio is included.
+The footage is split for delivery at frames 160, 320 and 480. Adjacent clips share a single source frame at each join. H.264 keyframes are spaced six frames apart. On a secure site or localhost, supported browsers can start decoding groups of frames using WebCodecs as the bytes arrive. A small cache keeps nearby samples available in both directions. Browsers without WebCodecs seek in the same movies with HTML video. Chapter stills support entry, reduced motion and unavailable movies. A reduced-motion preference skips all movie requests.
+
+Desktop video is 1600 × 900. Portrait video uses a 720 × 900 crop that follows the path, the coconut and the label. The full route transfers about 54 MB of desktop video or 24 MB of portrait video. No audio is included.
 
 ## Sources and production
 
@@ -26,10 +28,12 @@ Desktop movies are 1600 × 900 with a keyframe every eight frames. Portrait movi
 - [Scroll World by oso95](https://github.com/oso95/scroll-world) informed the matched endpoints, close keyframes, portrait treatment and decoder scheduling. This implementation uses the supplied Blender project and its own player.
 - Cormorant Garamond and DM Sans are bundled under the SIL Open Font License in public/type.
 
-The original painted version remains available at commit `ba12d1d`. The current version uses staged camera moves and depth-assisted transitions between the five Blender views. The moving coconut is a separate Cycles render of the animated scan.
+The original painted version remains available at commit `ba12d1d`. The current version builds a unified world from the supplied linked Blender assets. Metal renders each frame offline, with a Cycles texture for the glass and label. The camera, vegetation and rolling coconut share the same world coordinates.
 
 ## Browser checks
 
 With Playwright installed and Chrome available, run `node tests/walk.cjs` while the local server is running. Set SITE_URL to test another deployment and SHOTS to an existing directory to keep screenshots.
 
 Run `python3 tests/media.py` with NumPy and OpenCV installed to decode both sets of clips, check frame counts and sizes, screen for blank frames and compare the joins.
+
+Run `node tests/sweep.cjs` to scroll down and back at speed. It records every source drawn to the canvas, checks direction, fails if a still is inserted during motion and reports the time between draws. The rotation test in `walk.cjs` deliberately blocks the final portrait still to exercise the matching video frame.

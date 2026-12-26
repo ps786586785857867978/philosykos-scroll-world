@@ -1,48 +1,49 @@
-# Building the grove
+# Producing one continuous camera move
 
-All web media is included. This offline workflow is only for changing the photography. The full Blender sources and their linked scan libraries travel separately from the published site.
+The website ships with both finished desktop and portrait movies. Only use this workflow to change the footage. The Blender project and all intermediates stay outside the deployed site.
 
-## Inputs
+## Structure
 
-Use Blender 5.3.1, the three supplied archives unpacked together, Python 3.12 with NumPy, OpenCV and OpenEXR, a C++17 compiler and FFmpeg with libx264. Start in an empty scratch directory and set these paths to the project, the unpacked grove and the Blender executable.
+The original five locations have independent, camera-dependent planting. A single walk needs permanent geometry between landmarks. The shared `route.py` lays out a shorter, approximately 95 metre hillside, the orchard, the stone and a 720-frame camera spline. The last part of the track uses a macro lens and settles on the product. `animate.py` rolls the scanned coconut using its contact with the actual stone. `continuous.py` builds an editable Blender scene and exports those same rolling transforms.
+
+The Metal renderer draws the terrain, three-dimensional vegetation, stone, coconut, fruit and glass from every camera position. Its two depth maps approximate direct shadows and sky occlusion. The bottle uses a Cycles rendering projected onto the matching geometry for refraction and label detail. The camera travels continuously across all chapter boundaries. The portable web player only needs the exported movies, stills and frame index.
+
+## Tools and paths
+
+Use an Apple Silicon Mac with Metal and the command line developer tools, Blender 5.3.1, Python with NumPy, OpenCV and OpenEXR, and FFmpeg with ffprobe and libx264. Unpack all three archives together. Work in a separate scratch folder. The assembly script writes a new `Philosykos continuous.blend` next to the original. Back up any changes to that copy before rebuilding.
 
 ```sh
 export SITE="/absolute/path/to/philosykos-scroll-world"
-export GROVE_DIR="/absolute/path/to/philosykos-blender"
-export BLENDER="/absolute/path/to/blender"
+export GROVE_DIR="/absolute/path/to/Philosykos-Blender"
+export BLENDER="/absolute/path/to/Blender.app/Contents/MacOS/Blender"
 export PYTHONPATH="$GROVE_DIR"
 P="$SITE/production"
-mkdir -p renders
+mkdir -p renders trip cine
 ```
 
-## Edit the animation
+## Source geometry and camera
 
 ```sh
-"$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/grove_scenes.blend" --python-exit-code 1 -P "$P/animate.py"
+"$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/grove_scenes.blend" --python-exit-code 1 -P "$P/extract.py"
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$P/plate.py" -- 5 1600 22 renders
+python3 "$P/develop.py" 5
+python3 "$P/route.py"
+python3 "$P/pack.py"
+"$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/grove_scenes.blend" --python-exit-code 1 -P "$P/continuous.py"
+"$BLENDER" -b --factory-startup --disable-autoexec "$GROVE_DIR/Philosykos continuous.blend" --python-exit-code 1 -P "$P/verify_route.py"
 ```
 
-This saves a new `Philosykos motion.blend` beside the source. It contains five overlapping shots with local camera moves, global frame numbers and a keyframed coconut. Scrub the fifth scene from frame 395 to 441. The shell's orientation is determined by distance along the stone and a 45 mm rolling radius. Ray tests against the stone set the height of the scanned mesh. Keep the six linked libraries beside the file.
+The Blender viewport uses linked library assets. The offline renderer clusters vertices for the trees and flowers, builds tapered grass blades, and uses the original packed textures and sky. This keeps memory reasonable on an 8 GB Mac. Blender edits are independent of regeneration. Adjust the shared camera or planting definitions in `route.py` and rebuild both copies to keep them in sync.
 
-The site uses the transforms in `motion.py`. Change the shared values there and rebuild both the editable file and the web media. Hand edits to the copy are independent of this build.
-
-## Web production
+## Preview and render
 
 ```sh
-for i in 1 2 3 4 5; do
-  samples=12
-  if [ "$i" = 5 ]; then samples=22; fi
-  "$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$P/plate.py" -- "$i" 1600 "$samples" renders || exit 1
-done
-"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$P/roll.py"
-python3 "$P/develop.py" 1 2 3 4 5
-c++ -O3 -std=c++17 -fPIC -shared "$P/project.cpp" -o project.so
-python3 "$P/encode.py" 1
-# Inspect renders/test*.jpg and renders/m*.jpg before continuing.
-python3 "$P/encode.py" 2 3 4
+clang++ -O3 -std=c++17 -fobjc-arc -framework Metal -framework Foundation "$P/film.mm" -o film
+./film "$P/grove.metal" 2560 4 0 719 40 | python3 "$P/grade.py" 2560 4 0 719 40
+# Inspect the samples in cine before rendering every frame.
+./film "$P/grove.metal" 3200 4 0 719 1 | python3 "$P/grade.py" 3200 4 0 719 1
+python3 "$P/encode.py" 1 2 3 4 index
+python3 "$SITE/tests/media.py"
 ```
 
-For the five still views, the supplied scene builder reassembles the original placements with fewer unique crown meshes, limits texture sizes and renders one scene at a time. The web settings are intended for an 8 GB Mac. The last plate omits the coconut so it can move independently. The separate shell pass uses the actual 3D scan, the scene lighting and a transparent background. Its contact shadow is approximated during compositing.
-
-The supplied finishing transform uses the Cycles mist and noisy-image passes. In addition, the depth pass allows a small forward camera movement across the visible surfaces of each shot. The near branch has its own layer. A single depth surface keeps the transparent glass and label aligned. A moving, softly feathered transition through the light joins the five locations. This is a sequence of short camera moves, not a reconstruction of every metre of intervening terrain. The portrait movies are reframed along a separate path from the same renders. The two encodes of each join share the same source frame before lossy compression.
-
-Do not deploy the uncompressed EXRs, Python dependencies or Blender libraries to Pages. See [asset credits](../public/grove/CREDITS.md).
+The render parameters are width, MSAA sample count, first frame, last frame and frame interval. The grade downsamples to 1600 × 900, applies background defocus from the focus pass and keeps exposure fixed. Portrait framing follows the same timeline. The encoder writes H.264 without B-frames and an IDR every six frames. Always regenerate `public/grove/frames.js` with the movies. Its byte offsets and decoder configuration are specific to those files.

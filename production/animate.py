@@ -1,10 +1,10 @@
-"""Create an editable animation copy beside the supplied asset folder. Never overwrite grove_scenes.blend."""
-import bpy, sys, os, math
+"""Solve contact on the scanned slab before placing the still life on the new route."""
 import numpy as np
-from mathutils import Vector, Matrix, Quaternion
+from mathutils import Vector, Quaternion
 from mathutils.bvhtree import BVHTree
-sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from motion import *
+from motion import ROLL_START, ROLL_END
+
+
 def animate_coconut(s):
     # Support the irregular scanned shell on the actual rock, not an ideal sphere.
     shell=next(o for o in s.objects if 'coconut' in o.name)
@@ -42,38 +42,3 @@ def animate_coconut(s):
         shell.keyframe_insert('location',frame=k+1)
         shell.keyframe_insert('rotation_quaternion',frame=k+1)
     return shell
-
-if __name__=="__main__":
-    D=bpy.data
-    scenes=sorted(D.scenes,key=lambda s:s.name)
-    assert len(scenes)==5
-    dest=os.path.dirname(D.filepath)
-    output=os.path.join(dest,'Philosykos motion.blend')
-    assert os.path.realpath(output)!=os.path.realpath(D.filepath)
-    
-    for i,s in enumerate(scenes):
-        bpy.context.window.scene=s
-        bpy.context.view_layer.update()
-        cam=s.camera
-        base=cam.matrix_world.copy()
-        first,last=[(0,66),(33,166),(133,266),(233,376),(331,450)][i]
-        s.render.fps=30
-        s.frame_start,s.frame_end=first+1,last+1
-        s.timeline_markers.new('Chapter '+str(i+1),frame=LANDINGS[i]+1)
-        s.render.use_motion_blur=False
-        s.view_layers[0].use_pass_z=True
-        if i==4:
-            shell=animate_coconut(s)
-            s.timeline_markers.new('Roll',frame=ROLL_START+1)
-        for f in range(first,last+1):
-            right,up,forward,lens=pose(i,f)
-            cam.location=base@Vector((right,up,-forward))
-            cam.data.lens=LENSES[i]*lens
-            cam.keyframe_insert('location',frame=f+1)
-            cam.data.keyframe_insert('lens',frame=f+1)
-            if i==4:
-                cam.data.dof.focus_distance=.772-forward
-                cam.data.dof.keyframe_insert('focus_distance',frame=f+1)
-        s.frame_set(LANDINGS[i]+1)
-    bpy.context.window.scene=scenes[0]
-    bpy.ops.wm.save_as_mainfile(filepath=output,compress=True,relative_remap=True)
