@@ -6,6 +6,19 @@
   const stops = [0, 218, 391, 632, 899];
   const cuts = stops.slice(1).map((end,i) => Math.round((end+stops[i])/2));
   const last = stops.at(-1);
+  // Movie indices are denser near the stops. The scroll scale, chapter
+  // markers, captions and camera still share the original 0…899 clock.
+  const times = window.groveFrames?.times || Array.from({length:last+1},(_,i)=>i);
+  const base = stops.map(f=>times.indexOf(f));
+  function indexAt(f) {
+    let lo=0, hi=times.length-1;
+    while (lo+1<hi) {
+      const m=(lo+hi)>>1;
+      if (times[m]<=f) lo=m;
+      else hi=m;
+    }
+    return f-times[lo] < times[hi]-f ? lo : hi;
+  }
   const canvas = $('#view'), ctx = canvas.getContext('2d');
   const dialog = $('#details');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -76,14 +89,28 @@
     else if (!reduced.matches && img.complete) {
       const leg=legAt(stops[i]);
       load(leg);
-      const movie=clips[leg].sample(stops[i]-stops[leg],0);
+      const movie=clips[leg].sample(base[i]-base[leg],0);
       if (movie) show(movie,stops[i]);
     }
   }
 
   function load(i) {
     if (i<0 || i>=4 || reduced.matches || clips[i]) return;
-    clips[i]=new FrameTrack(src(i,'mp4'),queue);
+    clips[i]=new FrameTrack(src(i,'mp4'),()=>{
+      // The decoder may finish well before the next refresh. Complete an
+      // outstanding draw now rather than losing a refresh to the wake-up.
+      if (waiting!==null && legAt(waiting)===i && clips[i]?.progressive) {
+        if(pending)cancelAnimationFrame(pending);
+        render(performance.now());
+      } else queue();
+    });
+  }
+
+  function prepare(index) {
+    const leg=legAt(times[index]);
+    const c=clips[leg];
+    const n=index-base[leg];
+    if(c?.progressive && !c.failed) c.decode(n-n%6);
   }
 
   let loadNotice=0;
@@ -117,7 +144,10 @@
     velocity=(velocity-v*dt/tau)*decay;
     const step=Math.max(0,Math.min(24,(next-painted)*direction,Math.abs(frame-painted)));
     position=painted+direction*step;
-    return Math.round(position);
+    // An interrupted flight can leave a fractional pose. Don't round back
+    // across it for one draw when the next wheel gesture reverses direction.
+    const rounded=Math.round(position);
+    return (rounded-painted)*direction<0 ? painted : rounded;
   }
 
   function render(now) {
@@ -127,13 +157,24 @@
       scrollTo(0,height*(requested===null ? frame : stops[requested])/last);
     }
     travelHeight=height;
-    frame=frameAt();
+    frame=guidedFrame ?? frameAt();
     if (reduced.matches) { poster(nearest(frame));return; }
 
     const dest=legAt(frame);
     load(dest);
     if(frame-stops[dest]>32) load(dest+1);
     if(frame-stops[dest]<80) load(dest-1);
+    // At rest prepare the first group in each possible direction, including
+    // on a cold entry via a chapter URL. Don't put a decoder start on click.
+    const stop=stops.indexOf(frame);
+    if(stop>=0 && !flight) {
+      for (const j of [stop-1,stop]) {
+        const c=clips[j];
+        if(!c?.progressive || c.failed) continue;
+        const n=j===stop ? 0 : base[stop]-base[j]-1;
+        c.decode(n-n%6);
+      }
+    }
 
     // Stills are only for entry, explicit instant jumps or unavailable movies.
     // Never insert a poster on the way through a chapter boundary.
@@ -152,7 +193,7 @@
     // Keep an outstanding request while it still lies between here and the
     // target. A reversal invalidates it immediately. Never queue stale gestures.
     if (waiting===null || (waiting-painted)*direction<=0 || (frame-waiting)*direction<0) {
-      if (flight || painted<0) {
+      if (flight || painted<0 || (requested!==null && stops[requested]===frame)) {
         settle();
         waiting=frame;
       } else {
@@ -169,8 +210,14 @@
       poster(nearest(frame));
       return;
     }
-    const image=clip.sample(waiting-stops[leg],direction);
+    const index=indexAt(waiting);
+    // A quick native scroll can also skip whole groups of subframes.
+    // Look ahead at the current stride without changing the displayed pose.
+    const ahead=!flight && painted>=0 ? indexAt(waiting+(waiting-painted)) : index;
+    const skip=Math.abs(ahead-index)>6;
+    const image=clip.sample(index-base[leg],flight || skip ? 0 : direction);
     if (!image) {buffering(true);return;}
+    if(skip) prepare(ahead);
     buffering(false);
     show(image,waiting);
     waiting=null;
@@ -182,8 +229,8 @@
       if(j===leg || !c.progressive || c.failed || c.busy) return;
       const gap=Math.max(stops[j]-painted,painted-stops[j+1]);
       if(gap>24 && c.cache.size) c.releaseFrames();
-      if(gap<=18 && j===leg+direction) {
-        const n=direction>0?0:stops[j+1]-stops[j]-1;
+      if(!flight && gap<=18 && j===leg+direction) {
+        const n=direction>0?0:base[j+1]-base[j]-1;
         c.decode(n-n%6);
       }
     });
@@ -203,10 +250,14 @@
   }
 
   // Only explicit navigation animates the page. A wheel, touch or keyboard input immediately takes over.
-  let flight = 0;
+  let flight = 0, guidedFrame=null;
   function cancelFlight() {
+    if (!flight) return;
     cancelAnimationFrame(flight);
     flight = 0;
+    guidedFrame=waiting=null;
+    settle();
+    queue();
   }
   for(const name of ['wheel','touchstart','pointerdown','keydown']) {
     addEventListener(name,cancelFlight,{passive:true});
@@ -244,24 +295,48 @@
     if(f===target) return go(i);
     cancelFlight();
     const distance=Math.abs(target-f);
-    const cruise=walk ? Math.max(260,distance*24) : Math.min(4900,Math.max(260,distance*15));
-    const ease=Math.min(walk ? 1080 : 860,cruise*.43);
+    const rate=walk ? 1000/24 : distance>750 ? 120 : distance>480 ? 90 : 60;
+    const cruise=Math.max(260,distance*1000/rate);
+    const ease=Math.min(walk ? 900 : 800,cruise*.43);
     const duration=cruise+ease;
+    const poseAt=ms=>f+(target-f)*travelFraction(clamp(ms/duration),ease/duration);
     requested=null;
     direct=false;
     waiting=null;
-    let elapsed=0,previous=performance.now();
+    guidedFrame=f;
+    let elapsed=0,previous=performance.now(),interval=1000/60,first=true;
     const advance=now=>{
       // Pause guided navigation when a slow connection has not delivered the
       // next frames. Otherwise the view would jump ahead when loading finishes.
-      if (clips[legAt(frameAt())]?.failed) return go(i);
-      if (Math.abs(frameAt()-painted)<9) elapsed+=Math.max(0,Math.min(45,now-previous));
+      if (clips[legAt(guidedFrame)]?.failed) return go(i);
+      // HTML video completes an asynchronous seek per sample. Present the
+      // result before deciding whether the clock can advance, so the next
+      // seek can start on this very refresh.
+      if (waiting!==null && clips[legAt(waiting)]?.video) {
+        if(pending)cancelAnimationFrame(pending);
+        render(now);
+      }
+      const step=Math.max(0,Math.min(45,now-previous));
+      if (!first && step>5 && step<40) interval=step;
+      if (waiting===null) elapsed+=first ? Math.round(step*60/1000)*1000/60 : step;
+      first=false;
       previous=now;
-      const t=clamp(elapsed/duration);
-      const progress=travelFraction(t,ease/duration);
-      if(t>=1 || distance*(1-progress)<.52) return go(i,true,false);
-      scrollTo(0,dist()*(f+(target-f)*progress)/last);
-      flight=requestAnimationFrame(advance);
+      const pose=poseAt(elapsed);
+      guidedFrame=times[indexAt(pose)];
+      // Scroll coordinates are integer pixels. Drive the canvas from the
+      // continuous curve even when two consecutive poses round to one pixel.
+      scrollTo(0,dist()*pose/last);
+      if (guidedFrame===target) {
+        go(i,true,false);
+      } else {
+        flight=requestAnimationFrame(advance);
+      }
+      if(pending)cancelAnimationFrame(pending);
+      render(now);
+      if (!flight || waiting!==null) return;
+      // A long leap can cross more than a group of six in one refresh
+      // near an intermediate chapter. Decode the group we'll actually use.
+      prepare(indexAt(poseAt(elapsed+interval)));
     };
     flight=requestAnimationFrame(advance);
   }
@@ -314,7 +389,12 @@
     queue();
   });
   portrait.addEventListener('change',reset);
-  reduced.addEventListener('change',()=>{const f=frame;reset();scrollTo(0,dist()*f/last);});
+  reduced.addEventListener('change',()=>{
+    const f=painted<0 ? frame : painted;
+    cancelFlight();
+    reset();
+    scrollTo(0,dist()*f/last);
+  });
   reset();
   followHash();
 })();

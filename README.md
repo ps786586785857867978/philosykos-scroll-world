@@ -14,11 +14,13 @@ Scroll or swipe in either direction. Choose a chapter to travel to it. Use the l
 
 ## Playback
 
-The camera starts beside a ripe fig growing from the fork of the first tree. It travels up and over the crest, through the orchard and down to the bottle. Native scroll position maps to 900 frames at 30 fps. Chapter controls animate that same scroll position. Manual gestures cancel the guided motion. A damped response softens individual mouse wheel ticks. Guided travel eases into and out of each selected chapter, holding its exact frame until the next gesture. The canvas and text are updated together, using the frame that was actually drawn.
+The first shot follows the stem from the fork of the first tree down to a ripe fig. The camera travels over the crest, through the orchard and down to the bottle. Native scroll maps to a 900-frame master at 30 fps. A damped response softens individual wheel ticks.
+
+A click on a chapter name or dot drives the canvas directly from a time curve and keeps the document scroll position in sync. The movies contain 360 extra camera positions around the five stops. These give the camera smaller steps as it starts and stops, even when two positions round to the same scroll pixel. Each stop holds its exact master frame. Manual input takes over immediately. The text and chapter indicator update with the image drawn.
 
 The footage is split for delivery at frames 218, 391 and 632. Adjacent clips share a single source frame at each join. H.264 keyframes are spaced six frames apart. On a secure site or localhost, supported browsers can start decoding groups of frames using WebCodecs as the bytes arrive. A small cache keeps nearby samples available in both directions. Browsers without WebCodecs seek in the same movies with HTML video. Chapter stills support entry, reduced motion and unavailable movies. A reduced-motion preference skips all movie requests.
 
-Desktop video is 1600 × 900. Portrait video uses a 720 × 900 crop that follows the path. The portrait camera follows the same route with its own speed adjustment between stops. Its lens widens for the arrival at the stone. The full route transfers about 69 MB of desktop video or 28 MB of portrait video. No audio is included.
+Desktop video is 1600 × 900. Portrait video uses a 720 × 900 crop that follows the path. The portrait camera follows the same route with its own speed adjustment between stops. Its lens widens for the arrival at the stone. The full route transfers about 89 MB of desktop video or 36 MB of portrait video. No audio is included.
 
 ## Sources and production
 
@@ -38,6 +40,8 @@ Run `python3 tests/media.py` with NumPy and OpenCV installed to decode both sets
 
 Run `python3 tests/pace.py` to estimate the variation in visible motion across the main walk. It uses optical flow to compare groups of 25 frames, checks for sudden jumps and tests the final slowdown separately.
 
-Run `node tests/landings.cjs` to check acceleration and deceleration, exact stops, and single-frame movement on both sides of chapter boundaries. Set `PHONE=1` for the portrait layout.
+Run `python3 tests/approach.py` to check the visible easing in the compressed movies. It measures pixel displacement at 30 Hz near each stop in both layouts.
+
+Run `node tests/landings.cjs` to click the chapter labels and dots forward and back. It measures the time from the click to the first draw, gaps between draws and the exact frame held at each stop. It also checks single-frame scroll movement on both sides of chapter boundaries. Set `PHONE=1` for the portrait layout.
 
 Run `node tests/sweep.cjs` to scroll down and back at speed. Set `PHONE=1` for the portrait test. It records every source drawn to the canvas, checks direction, fails if a still is inserted during motion and reports the time between draws. The rotation test in `walk.cjs` deliberately blocks the final portrait still to exercise the matching video frame.

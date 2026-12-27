@@ -5,6 +5,10 @@ from route import timing
 clock=timing(bool(os.getenv('PORTRAIT')))
 cv.setNumThreads(3)
 out=Path('portrait' if os.getenv('PORTRAIT') else 'cine')
+if os.getenv('INBETWEEN'):
+    from samples import extra
+    clock=np.interp(extra,np.arange(len(clock)),clock)
+    out=Path('micro-p' if os.getenv('PORTRAIT') else 'micro')
 out.mkdir(exist_ok=True)
 def ease(a,b,x):
     t=min(1.,max(0.,(x-a)/(b-a)))

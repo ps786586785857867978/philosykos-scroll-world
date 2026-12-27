@@ -2,6 +2,9 @@
 from pathlib import Path
 import cv2 as cv
 import numpy as np
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'production'))
+from samples import STOPS,timeline
 
 root = Path(__file__).resolve().parents[1] / 'public' / 'grove'
 cv.setNumThreads(3)
@@ -12,9 +15,12 @@ def frames(suffix):
         clip = cv.VideoCapture(str(root / f'{i}{suffix}.mp4'))
         assert clip.isOpened()
         # The player uses the incoming clip for each shared endpoint.
-        for _ in range(int(clip.get(cv.CAP_PROP_FRAME_COUNT)) - int(i < 4)):
+        base=timeline.index(STOPS[i-1])
+        for j in range(int(clip.get(cv.CAP_PROP_FRAME_COUNT)) - int(i < 4)):
             ok, frame = clip.read()
             assert ok
+            # Compare the same unit of camera travel throughout the movie.
+            if timeline[base+j]%1:continue
             small = cv.resize(frame, (round(frame.shape[1] * .36), 324), interpolation=cv.INTER_AREA)
             yield cv.cvtColor(small, cv.COLOR_BGR2GRAY)
         clip.release()

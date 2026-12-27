@@ -58,7 +58,7 @@ for placement in outcrop():
     A,offset=place_rock(vertices,placement)
     n=add(o,'Outcrop',(0,0,0))
     n.matrix_world=Matrix.Translation(Vector(offset))@Matrix(A).to_4x4()@Matrix.Translation((0,0,-106))@o.matrix_basis
-from details import arrangement,first_fig,fruit_shape
+from details import arrangement,first_fig,fruit_shape,stem_mesh
 for name,A,offset in [*arrangement(),*first_fig()]:
     o=list(src[0].objects)[int(name[1:])]
     src_transform=o.matrix_basis.copy()
@@ -92,6 +92,20 @@ for name,A,offset in [*arrangement(),*first_fig()]:
                 mat.node_tree.links.new(previous,muted.inputs['Color'])
                 mat.node_tree.links.new(muted.outputs['Color'],color)
     n.matrix_world=Matrix.Translation(loc)
+v,faces,_,u=stem_mesh()
+spur=D.meshes.new('Tapered fruiting spur')
+spur.from_pydata(v.tolist(),[],faces.tolist())
+spur.update()
+for idx in (145,148):
+    spur.materials.append(list(src[0].objects)[idx].data.materials[0])
+uv=spur.uv_layers.new()
+for poly in spur.polygons:
+    poly.use_smooth=True
+    poly.material_index=int(u[poly.vertices[0]]>.63)
+    for j in poly.loop_indices:
+        k=spur.loops[j].vertex_index
+        uv.data[j].uv=(v[k,0]*2,v[k,2]*2.8)
+p.put(D.objects.new('First tree fruit stem',spur),'First tree fruit')
 for o in D.collections['5 Bottle: Still life on stone'].objects:
     n=add(o,'Bottle and fruit',(0,-106,0))
     if o==shell:

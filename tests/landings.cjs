@@ -16,25 +16,37 @@ const stops=[0,218,391,632,899];
     await page.evaluate(()=>{
       const view=document.querySelector('#view');
       window.historyOfFrames=[];
+      document.addEventListener('click',()=>{
+        window.started=performance.now();
+        historyOfFrames.length=0;
+      },true);
       new MutationObserver(()=>historyOfFrames.push([+view.dataset.frame,performance.now()]))
         .observe(view,{attributes:true,attributeFilter:['data-frame']});
     });
     let from=0;
-    for(const i of [1,2,3,4,0]){
+    for(const i of [1,2,3,4,3,2,1,0,4,0]){
       const target=stops[i],sign=Math.sign(target-from);
-      await page.evaluate(()=>historyOfFrames.length=0);
-      if(i===2)await page.locator('#hint').click();
-      else await page.locator('nav a').nth(i).click();
+      const link=page.locator('nav a').nth(i);
+      if(phone || sign<0) {
+        const bounds=await link.boundingBox();
+        await link.click({position:phone ? {x:bounds.width/2,y:18} : {x:bounds.width-22,y:bounds.height/2}});
+      } else await link.locator('span').click();
       await wait(target);
       await page.waitForTimeout(380);
-      const points=await page.evaluate(()=>historyOfFrames);
+      const points=await page.evaluate(()=>historyOfFrames.map(([f,t])=>[f,t-window.started]));
       assert.equal(points.at(-1)[0],target);
       assert(points.every(([f],j)=>sign*(f-(j?points[j-1][0]:from))>0),'reversal or movement after reaching the target');
       const length=Math.abs(target-from);
-      const when=p=>points.find(([f])=>sign*(f-from)>=length*p)[1];
+      const when=p=>p===0 ? 0 : points.find(([f])=>sign*(f-from)>=length*p)[1];
       const rate=(a,b)=>Math.round(1000*length*(b-a)/(when(b)-when(a)));
       const begin=rate(0,.05),middle=rate(.4,.6),end=rate(.95,1);
-      console.log(from,'to',target,'frames/sec',begin,middle,end);
+      const gaps=points.map(([,t],j)=>Math.round(t-(points[j-1]?.[1]??0)));
+      const edgeMax=Math.max(...gaps.slice(0,8),...gaps.slice(-8));
+      console.log(from,'to',target,'frames/sec',begin,middle,end,
+        'ms to first draw',gaps[0],'last gap',gaps.at(-1),'max edge',edgeMax,'max overall',Math.max(...gaps));
+      assert(Math.abs(points[0][0]-from)<1 && Math.abs(points.at(-2)[0]-target)<1,
+        'missing approach or departure camera samples');
+      assert(edgeMax<125,'unexpected hold while easing on localhost');
       assert(begin<middle*.85 && end<middle*.85,'expected ease into and out of the selected chapter');
       from=target;
     }

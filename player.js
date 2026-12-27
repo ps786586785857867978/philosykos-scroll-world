@@ -95,7 +95,13 @@ class FrameTrack {
   decode(group) {
     const {offsets,codec,description}=this.index;
     const end=Math.min(group+6,offsets.length-1);
-    if (group<0 || group>=end || this.groups.has(group) || this.busy) return;
+    if (group<0 || group>=end || this.busy) return;
+    if (this.groups.has(group)) {
+      // Protect the most recently used group when changing direction.
+      this.groups.delete(group);
+      this.groups.set(group,true);
+      return;
+    }
     if (offsets[end]>this.received) { this.waitUntil=offsets[end]; return; }
     this.busy=true;
     try {
@@ -143,8 +149,9 @@ class FrameTrack {
       const group=n-n%6;
       const frame=this.cache.get(n);
       if (!frame) this.decode(group);
-      else if (direction) {
-        this.decode(group+6*direction);
+      else {
+        this.decode(group);
+        if (direction) this.decode(group+6*direction);
       }
       return frame;
     }

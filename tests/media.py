@@ -2,11 +2,18 @@
 from pathlib import Path
 import cv2 as cv
 import numpy as np
+import sys,json
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'production'))
+from samples import STOPS,timeline
 root=Path(__file__).resolve().parents[1]/'public'/'grove'
+index=json.loads((root/'frames.js').read_text().split('=',1)[1].strip().rstrip(';'))
+assert index['times']==timeline
 for suffix,width in [('',1600),('-p',720)]:
     last=None
-    for i,expected in enumerate([219,174,242,268],1):
+    for i,(start,end) in enumerate(zip(STOPS,STOPS[1:]),1):
         name=f'{i}{suffix}.mp4'
+        expected=timeline.index(end)-timeline.index(start)+1
+        assert len(index[name]['offsets'])==expected+1
         v=cv.VideoCapture(str(root/name))
         assert v.isOpened() and abs(v.get(cv.CAP_PROP_FPS)-30)<.01
         count=0

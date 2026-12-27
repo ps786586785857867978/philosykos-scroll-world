@@ -112,8 +112,9 @@ def portrait_frames():
     ]
     f=np.arange(LENGTH)
     return np.where(f<810,spline(keys,f)[:,0],f)
-def cameras(portrait=False):
+def cameras(portrait=False,frames=None):
     u=timing(portrait)
+    if frames is not None:u=np.interp(frames,np.arange(LENGTH),u)
     p=design(u)
     if portrait:
         t=np.clip((u-540)/62,0,1)
@@ -143,7 +144,18 @@ def timing(portrait=False):
         [828.0, 607.0], [861.0, 624.0], [899.0, 650.0],
     ]
     f=portrait_frames() if portrait else np.arange(LENGTH)
-    return spline(keys,f)[:,0]
+    clock=spline(keys,f)[:,0]
+    # Invert the travel measured from optical flow after the shell lands.
+    # Previously both splines flattened here, followed by another ease in
+    # the browser. Preserve the final pose and leave the stop to the player.
+    settle=[624.,624.516,625.028,625.545,626.073,626.611,627.119,627.620,
+            628.126,628.642,629.163,629.689,630.204,630.706,631.220,
+            631.738,632.262,632.787,633.313,633.848,634.389,634.925,
+            635.470,636.043,636.625,637.217,637.850,638.497,639.163,
+            639.862,640.581,641.362,642.190,643.072,644.028,645.125,
+            646.393,648.014,650.]
+    clock[861:]=settle
+    return clock
 if __name__=='__main__':
     cameras().tofile('trip/camera.bin')
     cameras(True).tofile('trip/vertical.bin')

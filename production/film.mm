@@ -119,7 +119,10 @@ int main(int argc,char **argv){@autoreleasepool{
         if(cmd.error){NSLog(@"%@",cmd.error);return 1;}
     }
     Texture depth=target(w,h,ms,true),color=target(w,h,ms,false),out=ms==1?color:target(w,h,1,false);
-    FILE *file=fopen(getenv("PORTRAIT")?"trip/vertical.bin":"trip/camera.bin","rb");
+    bool extra=getenv("INBETWEEN")!=nullptr;
+    const char* track=extra ? (getenv("PORTRAIT")?"trip/micro-p.bin":"trip/micro.bin")
+                            : (getenv("PORTRAIT")?"trip/vertical.bin":"trip/camera.bin");
+    FILE *file=fopen(track,"rb");
     float path[900][16],motion[47][16],projection[16];
     FILE *calibration=fopen("trip/projection.bin","rb");
     if(!calibration||fread(projection,sizeof(projection),1,calibration)!=1)return 4;
@@ -130,7 +133,7 @@ int main(int argc,char **argv){@autoreleasepool{
     auto start=chrono::steady_clock::now();
     for(int i=atoi(argv[4]);i<=atoi(argv[5]);i+=atoi(argv[6])){@autoreleasepool{
         if(i<0||i>899)return 3;
-        float *cam=path[i];cam[7]=float(i);
+        float *cam=path[i];if(!extra)cam[7]=float(i);
         auto r=[MTLRenderPassDescriptor renderPassDescriptor];
         r.depthAttachment.texture=depth;r.depthAttachment.loadAction=MTLLoadActionClear;r.depthAttachment.clearDepth=1;
         r.depthAttachment.storeAction=MTLStoreActionDontCare;
@@ -139,7 +142,7 @@ int main(int argc,char **argv){@autoreleasepool{
         if(ms!=1)c.resolveTexture=out;
         auto cmd=[queueGPU commandBuffer];auto e=[cmd renderCommandEncoderWithDescriptor:r];
         [e setVertexBytes:cam length:64 atIndex:2];[e setFragmentBytes:cam length:64 atIndex:2];
-        int k=clamp(i-816,0,46);
+        int k=clamp(int(cam[7])-816,0,46);
         [e setVertexBytes:motion[k] length:64 atIndex:4];
         [e setFragmentBytes:motion[k] length:64 atIndex:4];
         [e setFragmentBytes:projection length:64 atIndex:3];

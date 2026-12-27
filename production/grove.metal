@@ -114,9 +114,14 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
 
     }
     if(m==16){
-        albedo=mix(albedo,float3(.418,.377,.215),.58);
-        ao=.82;
-        wrap=.29;
+        float tip=smoothstep(.49,.81,o.t.w);
+        float3 grain=atlas.sample(photo,p.xz*float2(2.,2.8),2).rgb;
+        float3 cambium=mix(float3(.342,.29,.206),float3(.445,.401,.185),tip);
+        albedo=mix(albedo,cambium*(.46+1.23*grain.r),smoothstep(.10,.31,o.t.w));
+        ao=.81+.18*n.z;
+        diff=.22+.54*max(dot(n,normalize(float3(-.6,-.52,.74))),0.);
+        wrap=.19;
+        lit=.44+.26*tip;
     }
     if(m==17){
         float thin=pow(saturate(1.-abs(n.y)),2.);
@@ -126,8 +131,8 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
     if(m==18){
         float edge=pow(saturate(1.-abs(dot(n,ray))),2.8);
         float key=saturate(dot(n,normalize(float3(-.84,-.32,.62))));
-        float ribs=sin(9.*atan2(p.x-.938,p.y-6.518)+2.*p.z);
-        float h=smoothstep(2.15,2.36,p.z);
+        float ribs=sin(9.*atan2(p.x-.92,p.y-6.54)+2.*p.z);
+        float h=smoothstep(2.132,2.327,p.z);
         float tone=dot(albedo,float3(.30,.5,.20));
         float flecks=smoothstep(.06,.17,albedo.g-.20-.095*h);
         float3 skin=mix(float3(.239,.184,.236),float3(.319,.248,.322),h);
@@ -162,6 +167,10 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
     if(m==13){albedo=float3(.17,.067,.067);}
     float3 base=albedo*(float3(.72,.764,.86)*ao + float3(.97,.748,.392)*(diff+wrap)*lit);
     base+=float3(.12,.083,.05)*lit*wrap;
+    if(m==1 && p.y<8.) {
+        float3 delta=(p-float3(1.317,6.68,2.571))*float3(8.,6.,11.);
+        base*=1.-.49*exp(-dot(delta,delta));
+    }
     if(m==5 && p.y>93. && p.y<97.2) {
         float3 grain=atlas.sample(photo,p.xy*1.35+p.z*.21,17).rgb;
         base=mix(base,grain*float3(1.03,.86,.75),.43)*float3(1.,.94,.83);

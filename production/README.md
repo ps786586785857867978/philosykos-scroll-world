@@ -12,7 +12,9 @@ The Metal renderer draws the terrain, three-dimensional vegetation, stone, cocon
 
 The five website stops use frames 0, 218, 391, 632 and 899. Add one for Blender. The camera follows a smoothed curve through the hill and the orchard. The timing curve in `route.py` redistributes frames using the measured motion of the pilot render. It eases down for the close-up. The chapter buttons ease up to cruising speed and slow down at the destination. Native scroll follows the document without snapping. Both stop on exact source frames.
 
-The first fig uses the supplied fruit scan. `details.py` reshapes the shoulders and neck, places its stalk into the left fork of the first tree and adds lobed leaves at the joint. The opening camera passes this tree on its way to the hill. The same geometry is verified in Blender by `verify_route.py`.
+The first fig uses the supplied fruit scan. `details.py` reshapes the shoulders and neck, builds a tapered spur from the measured surface of the left fork, and curves the stem down to the fruit. The leaves sit behind the stem in the camera view. `verify_route.py` reopens the Blender scene and checks that the stem mesh intersects both the instanced trunk and the fruit.
+
+At a chapter click the camera accelerates for up to 800 ms and slows for the same time at arrival. `samples.py` samples the integrated velocity curve at 60 Hz for adjacent stops. It evaluates new 3D camera poses along the original route. The encoder combines these with the 900 master poses, then writes a map from sample index to master time in `frames.js`. For the last 38 frames, `route.py` uses measured image displacement to remove a second slowdown after the coconut settles. The endpoint remains unchanged.
 
 The clearing stays in the scene at a distance. A rise in the ground and the viewing angle reveal the stone as the path bends left. The rock and leaf arrangement in `details.py` masks the coconut until it rolls in during frames 816–862. Keep the flowers in the background focus pass to avoid sharp silhouettes in the defocused image. Portrait framing changes the amount of scenery that moves across the screen. The second render adjusts the timing between landmarks for the narrower field of view, holds the same stops and widens the lens for the final approach.
 
@@ -52,9 +54,13 @@ clang++ -O3 -std=c++17 -fobjc-arc -framework Metal -framework Foundation "$P/fil
 # Inspect the samples in cine before rendering every frame.
 ./film "$P/grove.metal" 3200 4 0 899 1 | python3 "$P/grade.py" 3200 4 0 899 1
 PORTRAIT=1 ./film "$P/grove.metal" 2560 4 0 899 1 | PORTRAIT=1 python3 "$P/grade.py" 2560 4 0 899 1
+last=$(python3 "$P/samples.py")
+INBETWEEN=1 ./film "$P/grove.metal" 3200 4 0 "$last" 1 | INBETWEEN=1 python3 "$P/grade.py" 3200 4 0 "$last" 1
+INBETWEEN=1 PORTRAIT=1 ./film "$P/grove.metal" 2560 4 0 "$last" 1 | INBETWEEN=1 PORTRAIT=1 python3 "$P/grade.py" 2560 4 0 "$last" 1
 python3 "$P/encode.py" 1 2 3 4 index
 python3 "$SITE/tests/media.py"
 python3 "$SITE/tests/pace.py"
+python3 "$SITE/tests/approach.py"
 ```
 
 The render parameters are width, MSAA sample count, first frame, last frame and frame interval. The grade downsamples to 1600 × 900, applies background defocus from the focus pass and keeps exposure fixed. Portrait framing follows the same timeline. The encoder writes H.264 without B-frames and an IDR every six frames. Always regenerate `public/grove/frames.js` with the movies. Its byte offsets and decoder configuration are specific to those files.

@@ -2,6 +2,8 @@
 from pathlib import Path
 import cv2 as cv,numpy as np,sys,json,subprocess as sp,os
 from route import STOPS,spline,portrait_frames
+from samples import timeline,extra
+micro={f:i for i,f in enumerate(extra)}
 out=Path(os.environ.get('MOVIES',Path(__file__).resolve().parents[1]/'public'/'grove'))
 out.mkdir(exist_ok=True,parents=True)
 cv.setNumThreads(2)
@@ -28,10 +30,12 @@ def leg(i):
     start,end=STOPS[i:i+2]
     desk=pipe(f'{i+1}.mp4',1600,21)
     phone=pipe(f'{i+1}-p.mp4',720,20)
-    for f in range(start,end+1):
-        im=cv.imread(f'cine/{f:04d}.jpg')
-        x=np.clip(centers[f]*1600,360,1240)
-        vertical=cv.imread(f'portrait/{f:04d}.jpg')
+    for f in timeline[timeline.index(start):timeline.index(end)+1]:
+        n=micro.get(f,f)
+        w,h=('micro','micro-p') if f in micro else ('cine','portrait')
+        im=cv.imread(f'{w}/{n:04d}.jpg')
+        x=np.clip(np.interp(f,np.arange(len(centers)),centers)*1600,360,1240)
+        vertical=cv.imread(f'{h}/{n:04d}.jpg')
         small=cv.getRectSubPix(vertical,(720,900),(x-.5,449.5))
         if f in (start,end):
             num=STOPS.index(f)+1
@@ -46,5 +50,6 @@ def leg(i):
 for arg in sys.argv[1:]:
     if arg=='index':
         info={p.name:index(p.name) for p in sorted(out.glob('*.mp4'))}
+        info['times']=timeline
         (out/'frames.js').write_text('window.groveFrames='+json.dumps(info,separators=(',',':'))+';\n')
     else:leg(int(arg)-1)
