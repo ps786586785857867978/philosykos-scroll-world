@@ -1,4 +1,4 @@
-"""Loose stones and a low spray of scanned fig leaves framing the shell entrance."""
+"""Fruiting shoots for the opening tree and the sheltered bottle arrangement."""
 import numpy as np
 from pathlib import Path
 # Coordinates are relative to the bottle, with positive y behind it.
@@ -34,55 +34,133 @@ def arrangement():
         anchor=src['v'][src['uv'][:,1].argmin()]
         A=scale*basis@rot(2,yaw)@rot(1,tilt)@rot(0,roll)
         yield file,A,origin+basis@xyz-A@anchor
-# The first tree is instance 0 in route.trees(). The left face of its fork
-# crosses X=1.319 at (Y=6.68, Z=2.52), measured on the full trunk mesh.
-# Grow a tapered spur out through that face and turn down into the neck.
-NECK=np.array([.899,6.532,2.314])
-SPUR=np.array([
-    [1.435,6.714,2.627,.070],
-    [1.317,6.680,2.571,.042],
-    [1.240,6.650,2.547,.035],
-    [1.144,6.604,2.515,.027],
-    [1.067,6.578,2.489,.024],
-    [.997,6.552,2.457,.025],
-    [.949,6.535,2.425,.019],
-    [.916,6.531,2.376,.013],
-    [*NECK,.014],
-    [.891,6.532,2.291,.011]
+# The old limb sweeps down from inside the large fork, divides twice and
+# turns up into the canopy. Only the two short side stalks carry fruit.
+# Rows give world position and local radius in metres.
+LIMB=np.array([
+    [1.223,7.26,2.962,.121], [1.088,7.178,2.870,.103],
+    [.999,7.044,2.812,.084], [.910,6.903,2.734,.055],
+    [.854,6.766,2.641,.043], [.870,6.56,2.564,.026],
+    [.815,6.48,2.511,.019], [.732,6.40,2.447,.018],
+    [.656,6.37,2.455,.017], [.543,6.35,2.548,.016],
+    [.423,6.25,2.545,.013], [.276,6.22,2.518,.012],
+    [.171,6.18,2.568,.009], [.067,6.13,2.547,.004]
 ])
-def stem_mesh():
+NECK=np.array([.721,6.364,2.403])
+SMALL=np.array([.925,6.52,2.538])
+SHOOTS=[
+    LIMB,
+    np.array([[.854,6.766,2.641,.031],[.777,6.611,2.643,.024],[.740,6.429,2.686,.018],
+              [.697,6.29,2.761,.014],[.625,6.175,2.874,.010],[.551,6.095,3.006,.004]]),
+    np.array([[.656,6.37,2.455,.015],[.539,6.30,2.428,.012],
+              [.466,6.28,2.380,.010],[.348,6.34,2.371,.009],[.223,6.376,2.40,.004]]),
+    np.array([[.732,6.40,2.447,.012],[.731,6.375,2.423,.009],[*NECK,.010],[.719,6.363,2.396,.012]]),
+    np.array([[.870,6.56,2.564,.010],[.900,6.536,2.561,.008],[*SMALL,.008],[.928,6.518,2.530,.008]])
+]
+# Scanned leaf bases (the individual stems are separate objects in the source).
+BASES={153:(-.5289,.7886,1.4412),157:(-.4745,.7971,1.4493),
+       179:(-.5981,.7948,1.4396),155:(-.504,.7806,1.4146),
+       163:(-.2203,.7647,1.4047),159:(-.3982,.7813,1.4325),
+       165:(-.1702,.7532,1.3493)}
+# Shoot, node, leaf, offset from the joint to the blade, blade direction, length, roll.
+LEAVES=[
+ (0,2,153,(.074,-.105,.056),(.92,-.31,.2),.362,.46),
+ (0,3,179,(.053,-.075,.067),(.63,-.4,.78),.39,-.63),
+ (0,5,157,(.113,.042,.016),(.83,.27,-.72),.399,-.41),
+ (0,6,163,(.020,.046,.071),(.24,.18,.95),.405,-.74),
+ (0,7,179,(-.139,-.016,-.027),(-.86,-.24,-.71),.35,.17),
+ (0,9,155,(-.056,-.037,.091),(-.66,.08,.91),.404,.26),
+ (0,10,159,(-.112,.043,-.021),(-.97,.2,-.12),.36,.74),
+ (0,12,153,(-.026,-.074,.095),(-.29,-.38,.95),.349,.88),
+ (0,13,157,(-.075,.007,-.009),(-.73,.27,-.88),.275,.48),
+ (1,2,159,(-.068,-.022,.035),(-1.,-.51,.21),.396,-.38),
+ (1,3,153,(.052,-.057,.069),(.83,-.59,.66),.352,-.15),
+ (1,4,157,(-.089,.018,.062),(-.87,.37,.31),.386,.56),
+ (1,5,179,(.046,-.024,.084),(.3,.46,.88),.255,-.96),
+ (2,1,155,(-.008,-.049,.052),(.21,-.37,.81),.30,-.46),
+ (2,2,153,(-.052,-.066,-.060),(-.66,-.13,-.69),.304,-.38),
+ (2,3,179,(-.082,.041,.013),(-.86,.19,.54),.31,-.25),
+ (2,4,153,(-.049,-.052,-.019),(-.96,-.49,-.14),.226,-.53)
+]
+def unit(v):
+    return v/np.linalg.norm(v,axis=-1,keepdims=True)
+def leaf_placement(idx,base,direction,length,angle):
+    file='b'+str(idx)
+    v=np.load('trip/'+file+'.npz')['v']
+    origin=BASES[idx]
+    midrib=v[np.linalg.norm(v-origin,axis=1).argmax()]-origin
+    n=np.linalg.eigh(np.cov(v.T))[1][:,0]
+    if n[1]>0:n=-n
+    def frame(axis,normal):
+        z=unit(axis)
+        x=unit(np.cross(normal,z))
+        return np.stack([x,np.cross(z,x),z],axis=1)
+    A=frame(direction,[0.,-1.,.04])@rot(2,angle)@frame(midrib,n).T
+    A*=.77*length/np.linalg.norm(midrib)
+    return file,A,base-A@origin
+
+def wood():
+    yield from SHOOTS
+    for trunk,node,idx,offset,*_ in LEAVES:
+        p=SHOOTS[trunk][node,:3]
+        q=p+offset
+        # Nest terminal petioles inside the final internode, where the
+        # wood still has enough diameter to fully surround the base.
+        terminal=node==len(SHOOTS[trunk])-1
+        root=SHOOTS[trunk][-2,:3]*.28+p*.72 if terminal else p
+        yield np.array([[*root,.0025 if terminal else .006],[*((p+q)*.5+[0,0,.011]),.004],
+                        [*q,.004],[*(q+.03*np.array(offset)),.003]])
+
+def segment(points,j):
     from route import spline
-    rings,sides=91,20
-    u=np.linspace(0,len(SPUR)-1,rings)
-    path=spline(np.column_stack([np.arange(len(SPUR)),SPUR]),u)
+    sides=18 if j<3 else 10
+    u=np.linspace(0,len(points)-1,12*(len(points)-1)+1)
+    path=spline(np.column_stack([np.arange(len(points)),points]),u)
     centers=path[:,:3]
-    def unit(v):return v/np.linalg.norm(v,axis=-1,keepdims=True)
     along=unit(np.gradient(centers,axis=0))
-    right=unit(np.cross(along,[0.,1.,0.]))
+    right=np.empty_like(along)
+    right[0]=unit(np.cross(along[0],np.eye(3)[np.argmin(abs(along[0]))]))
+    for k in range(1,len(u)):
+        right[k]=unit(right[k-1]-along[k]*np.dot(along[k],right[k-1]))
     up=np.cross(along,right)
-    angle=np.arange(sides)*2*np.pi/sides
-    radius=path[:,3,None]*(1+.045*np.sin(5*angle+.73*u[:,None])+.021*np.cos(3*angle-1.6*u[:,None]))
-    normals=right[:,None,:]*np.cos(angle)[None,:,None]+up[:,None,:]*np.sin(angle)[None,:,None]
-    verts=centers[:,None,:]+radius[:,:,None]*normals
+    a=np.arange(sides)*2*np.pi/sides
+    # Raised nodes, shallow fluting and irregular bark on the thicker wood.
+    node=np.exp(-((u-u.round())/.135)**2)
+    ridge=(.052*np.sin(5*a+u[:,None]*.43)+.038*np.cos(3*a-u[:,None]*.82))
+    radius=path[:,3,None]*(1+.17*node[:,None]+ridge)
+    radial=right[:,None,:]*np.cos(a)[None,:,None]+up[:,None,:]*np.sin(a)[None,:,None]
+    verts=centers[:,None,:]+radius[:,:,None]*radial
     n=unit(np.cross(np.roll(verts,-1,1)-np.roll(verts,1,1),np.gradient(verts,axis=0)))
-    a=np.arange((rings-1)*sides)
+    a=np.arange((len(u)-1)*sides)
     b=a-a%sides+(a+1)%sides
     faces=np.vstack([np.stack([a,b,a+sides],1),np.stack([b,b+sides,a+sides],1)])
-    return verts.reshape(-1,3),faces,n.reshape(-1,3),np.repeat(u/(len(SPUR)-1),sides)
+    young=np.clip((.036-path[:,3])/.030,0,1)*.79 if j<3 else np.full(len(u),.91 if j<5 else 1.)
+    return verts.reshape(-1,3),faces,n.reshape(-1,3),np.repeat(young,sides)
+
+def branch_name(j):
+    parts=('Lower fruiting limb','Upper fork','Lateral shoot','Ripe fig stalk','Small fig stalk')
+    return parts[j] if j<len(parts) else f'Opening leaf stem {j-len(parts)+1:02d}'
+
+def stem_mesh():
+    verts,triangles,normals,weights=[],[],[],[]
+    start=0
+    for j,points in enumerate(wood()):
+        v,t,n,w=segment(points,j)
+        verts.append(v)
+        triangles.append(t+start)
+        normals.append(n)
+        weights.append(w)
+        start+=len(v)
+    return tuple(np.concatenate(a) for a in [verts,triangles,normals,weights])
 
 def first_fig():
     top=np.array([-.385,.7654,1.4075])
-    A=rot(2,-1.95)@rot(1,-.22)@np.diag([3.62,3.8,3.20])
+    A=rot(2,-.88)@rot(1,.08)@np.diag([2.97,3.05,2.78])
     yield 'b149',A,NECK-A@top
-    # Leaf bases sit in the wood. The smaller petiole is clear against the sky.
-    for i,base,angle,twist,lean,size,node in [
-        (153,(-.5289,.7886,1.4412),1.38,.05,-.32,2.36,5),
-        (157,(-.4745,.7971,1.4493),-.07,-.63,.93,2.37,3),
-        (179,(-.5981,.7948,1.4396),.97,.14,-.38,1.94,4),
-        (155,(-.504,.7806,1.4146),.61,.27,.87,1.53,2),
-        (163,(-.2203,.7647,1.4047),1.25,.04,-.42,1.87,5)]:
-        A=rot(2,twist)@rot(1,angle)@rot(0,-lean)*size
-        yield 'b'+str(i),A,SPUR[node,:3]-A@base
+    B=rot(2,.52)@rot(1,.018)@np.diag([2.25,2.34,1.93])
+    yield 'b147',B,SMALL-B@[-.300,.762,1.395]
+    for trunk,node,idx,offset,*args in LEAVES:
+        yield leaf_placement(idx,SHOOTS[trunk][node,:3]+offset,*args)
 
     # Lobed leaves growing around the cut end of the upper fork.
     for i,base,angle,twist,lean,size in [

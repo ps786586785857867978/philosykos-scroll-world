@@ -11,7 +11,7 @@ assert all(Path(bpy.path.abspath(l.filepath)).is_file() for l in d.libraries)
 s=bpy.context.scene
 print('Opened',s.name,len(s.objects),'objects',len(d.libraries),'links')
 assert s.frame_start==1 and s.frame_end==900
-from details import first_fig,fruit_shape
+from details import first_fig,fruit_shape,branch_name,LEAVES
 fig=s.objects['Ripe fig on first tree']
 _,A,offset=next(first_fig())
 expected=fruit_shape(np.load('trip/b149.npz')['v'])@A.T+offset
@@ -25,17 +25,26 @@ def surface(obj,placement):
 x,y,z,_,_,kind=trees()[0]
 first=next(o for o in s.objects if o.instance_collection and (o.location-Vector((x,y,z))).length<.001)
 trunk=first.instance_collection.objects[f'Fig tree {kind}, distant, trunk']
-stem=s.objects['First tree fruit stem']
-wood=surface(stem,stem.matrix_world)
+def placed_mesh(name):
+    obj=s.objects[name]
+    return surface(obj,obj.matrix_world)
+limbs=[placed_mesh(branch_name(i)) for i in range(5+len(LEAVES))]
 # Read the actual instance placement, which includes the asset library's
 # collection offset as well as the local origin of this particular trunk.
 deps=bpy.context.evaluated_depsgraph_get()
 placed=next(it.matrix_world.copy() for it in deps.object_instances
             if it.is_instance and it.parent and it.parent.name==first.name and it.object.name==trunk.name)
-root_hits=wood.overlap(surface(trunk,placed))
-fruit_hits=wood.overlap(surface(fig,fig.matrix_world))
-print('Stem intersections at trunk and fruit',len(root_hits),len(fruit_hits))
-assert root_hits and fruit_hits
+links=[limbs[0].overlap(surface(trunk,placed))]
+links.extend(limbs[0].overlap(part) for part in limbs[1:5])
+links.append(limbs[3].overlap(surface(fig,fig.matrix_world)))
+links.append(limbs[4].overlap(placed_mesh('Small fig on first tree')))
+print('Tree, forks, stalks and fruit intersections',list(map(len,links)))
+assert all(links)
+for j,(parent,*_) in enumerate(LEAVES):
+    stalk=limbs[j+5]
+    assert stalk.overlap(limbs[parent]),('stalk',j+1)
+    assert stalk.overlap(placed_mesh(f'Opening leaf {j+1:02d}')),('blade',j+1)
+print('Verified',len(LEAVES),'leaf attachments')
 roll=next(o for o in s.objects if 'coconut' in o.name)
 for f in [0,20,55,218,391,632,712,775,816,824,842,856,862,899]:
     s.frame_set(f+1)

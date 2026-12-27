@@ -58,7 +58,8 @@ for placement in outcrop():
     A,offset=place_rock(vertices,placement)
     n=add(o,'Outcrop',(0,0,0))
     n.matrix_world=Matrix.Translation(Vector(offset))@Matrix(A).to_4x4()@Matrix.Translation((0,0,-106))@o.matrix_basis
-from details import arrangement,first_fig,fruit_shape,stem_mesh
+from details import arrangement,first_fig,fruit_shape,segment,wood,branch_name,LEAVES
+leaf_no=0
 for name,A,offset in [*arrangement(),*first_fig()]:
     o=list(src[0].objects)[int(name[1:])]
     src_transform=o.matrix_basis.copy()
@@ -71,6 +72,11 @@ for name,A,offset in [*arrangement(),*first_fig()]:
     loc=transform.translation.copy()
     transform.translation=Vector((0,0,0))
     n.data.transform(transform)
+    if name=='b147':
+        n.name='Small fig on first tree'
+    if loc.y<10 and name not in ('b149','b147') and leaf_no<len(LEAVES):
+        leaf_no+=1
+        n.name=f'Opening leaf {leaf_no:02d}'
     if name=='b149':
         # Apply the same nonuniform ripening as in the Metal preview.
         coords=fruit_shape(np.load('trip/b149.npz')['v'])@A.T+offset
@@ -92,20 +98,25 @@ for name,A,offset in [*arrangement(),*first_fig()]:
                 mat.node_tree.links.new(previous,muted.inputs['Color'])
                 mat.node_tree.links.new(muted.outputs['Color'],color)
     n.matrix_world=Matrix.Translation(loc)
-v,faces,_,u=stem_mesh()
-spur=D.meshes.new('Tapered fruiting spur')
-spur.from_pydata(v.tolist(),[],faces.tolist())
-spur.update()
-for idx in (145,148):
-    spur.materials.append(list(src[0].objects)[idx].data.materials[0])
-uv=spur.uv_layers.new()
-for poly in spur.polygons:
-    poly.use_smooth=True
-    poly.material_index=int(u[poly.vertices[0]]>.63)
-    for j in poly.loop_indices:
-        k=spur.loops[j].vertex_index
-        uv.data[j].uv=(v[k,0]*2,v[k,2]*2.8)
-p.put(D.objects.new('First tree fruit stem',spur),'First tree fruit')
+# Give each supporting shoot and stalk its own editable mesh.
+for j,points in enumerate(wood()):
+    v,faces,_,u=segment(points,j)
+    name=branch_name(j)
+    spur=D.meshes.new(name)
+    spur.from_pydata((v-points[0,:3]).tolist(),[],faces.tolist())
+    spur.update()
+    spur.materials.append(D.objects['Fig tree 3, distant, trunk'].data.materials[0])
+    spur.materials.append(list(src[0].objects)[148].data.materials[0])
+    uv=spur.uv_layers.new()
+    for poly in spur.polygons:
+        poly.use_smooth=True
+        poly.material_index=int(u[poly.vertices[0]]>.63)
+        for k in poly.loop_indices:
+            i=spur.loops[k].vertex_index
+            uv.data[k].uv=(v[i,0]*2,v[i,2]*2.8)
+    limb=D.objects.new(name,spur)
+    limb.location=Vector(points[0,:3])
+    p.put(limb,'First tree fruit')
 for o in D.collections['5 Bottle: Still life on stone'].objects:
     n=add(o,'Bottle and fruit',(0,-106,0))
     if o==shell:

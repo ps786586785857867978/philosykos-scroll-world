@@ -114,34 +114,34 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
 
     }
     if(m==16){
-        float tip=smoothstep(.49,.81,o.t.w);
+        // Use the tree's bark and lighting all the way through the fork.
+        float tip=smoothstep(.57,.98,o.t.w);
         float3 grain=atlas.sample(photo,p.xz*float2(2.,2.8),2).rgb;
-        float3 cambium=mix(float3(.342,.29,.206),float3(.445,.401,.185),tip);
-        albedo=mix(albedo,cambium*(.46+1.23*grain.r),smoothstep(.10,.31,o.t.w));
-        ao=.81+.18*n.z;
-        diff=.22+.54*max(dot(n,normalize(float3(-.6,-.52,.74))),0.);
-        wrap=.19;
-        lit=.44+.26*tip;
+        float3 cambium=mix(float3(.305,.264,.198),float3(.416,.412,.161),tip);
+        albedo=mix(albedo,cambium*(.53+1.01*grain.r),smoothstep(.12,.95,o.t.w));
+        diff+=.17*tip;
+        wrap+=.15*tip;
     }
     if(m==17){
         float thin=pow(saturate(1.-abs(n.y)),2.);
-        wrap+=.15+.22*thin;
-        albedo*=float3(1.13,1.05,.95);
+        wrap+=.08+.18*thin;
+        albedo*=float3(1.09,1.04,.93);
     }
     if(m==18){
         float edge=pow(saturate(1.-abs(dot(n,ray))),2.8);
         float key=saturate(dot(n,normalize(float3(-.84,-.32,.62))));
-        float ribs=sin(9.*atan2(p.x-.92,p.y-6.54)+2.*p.z);
-        float h=smoothstep(2.132,2.327,p.z);
+        float ribs=sin(9.*atan2(p.x-.70,p.y-6.40)+2.*p.z);
+        float h=p.x>.827 ? smoothstep(2.403,2.538,p.z) : smoothstep(2.239,2.403,p.z);
         float tone=dot(albedo,float3(.30,.5,.20));
         float flecks=smoothstep(.06,.17,albedo.g-.20-.095*h);
-        float3 skin=mix(float3(.239,.184,.236),float3(.319,.248,.322),h);
-        skin=mix(skin,float3(.428,.247,.233),smoothstep(.72,1.,h));
-        albedo=skin*(.4+1.93*tone+.054*ribs)+.19*flecks;
+        float3 skin=mix(float3(.244,.182,.250),float3(.319,.248,.322),h);
+        skin=mix(skin,float3(.377,.245,.201),smoothstep(.72,1.,h));
+        albedo=skin*(.4+1.93*tone+.054*ribs)+.105*flecks;
         ao=.77+.24*n.z;
+        ao*=1.-.32*smoothstep(.83,1.,h);
         diff=.05+.71*key;
         wrap=.47*edge+.13*key;
-        lit=.95;
+        lit=mix(lit,p.x>.827 ? .56 : .84,.8);
     }
     if(m==5||m==11){ao*=1.18;albedo*=1.19;}
     if(m==0 || m==5 || m==8)ao*=1.-.39*exp(-dot(p.xy-float2(-.83,95.42),p.xy-float2(-.83,95.42))*1.54);
@@ -168,7 +168,7 @@ fragment float4 worldF(Out o [[stage_in]],constant Cam &c [[buffer(2)]],constant
     float3 base=albedo*(float3(.72,.764,.86)*ao + float3(.97,.748,.392)*(diff+wrap)*lit);
     base+=float3(.12,.083,.05)*lit*wrap;
     if(m==1 && p.y<8.) {
-        float3 delta=(p-float3(1.317,6.68,2.571))*float3(8.,6.,11.);
+        float3 delta=(p-float3(.999,7.044,2.812))*float3(6.,4.,6.);
         base*=1.-.49*exp(-dot(delta,delta));
     }
     if(m==5 && p.y>93. && p.y<97.2) {

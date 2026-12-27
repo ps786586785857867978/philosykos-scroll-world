@@ -14,7 +14,7 @@ Scroll or swipe in either direction. Choose a chapter to travel to it. Use the l
 
 ## Playback
 
-The first shot follows the stem from the fork of the first tree down to a ripe fig. The camera travels over the crest, through the orchard and down to the bottle. Native scroll maps to a 900-frame master at 30 fps. A damped response softens individual wheel ticks.
+The walk begins beneath a leafy fork, with a ripe fig beside a smaller fruit in the shade. The camera travels over the crest, through the orchard and down to the bottle. Native scroll maps to a 900-frame master at 30 fps. A damped response softens individual wheel ticks.
 
 A click on a chapter name or dot drives the canvas directly from a time curve and keeps the document scroll position in sync. The movies contain 360 extra camera positions around the five stops. These give the camera smaller steps as it starts and stops, even when two positions round to the same scroll pixel. Each stop holds its exact master frame. Manual input takes over immediately. The text and chapter indicator update with the image drawn.
 
