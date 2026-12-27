@@ -67,7 +67,7 @@ def place_rock(v,params):
 def design(u):
     # A gentle lateral drift. All angles are resolved in a continuous tangent frame.
     keys=[
-    [0,-.43,0,1.14,6.1,10.6,28],[35,-.32,3.9,1.38,4.,7.3,27],
+    [0,-.18,2.28,1.31,9.1,10.75,27],[25,-.13,3.76,1.395,6.5,9.1,26.9],[49,-.13,6.14,1.528,2.9,6.6,26.6],
     [76,-.06,10.5,1.72,-.7,3.7,26],[116,-.29,18.75,2.29,-1.8,1.1,26],
     [141,-.66,24.8,3.08,.7,-3.9,26.8],[160,-.67,29.3,3.38,2.25,-8.5,27.8],
     [190,-.04,34.4,2.74,1.35,-12.7,27.6],[222,.31,39.1,.64,-.85,-14.5,26.6],
@@ -142,7 +142,8 @@ def timing(portrait=False):
         [767.231, 569.566], [779.972, 576.126], [792.275, 583.312], [807.0, 594.381],
         [828.0, 607.0], [861.0, 624.0], [899.0, 650.0],
     ]
-    return spline(keys,portrait_frames() if portrait else np.arange(LENGTH))[:,0]
+    f=portrait_frames() if portrait else np.arange(LENGTH)
+    return spline(keys,f)[:,0]
 if __name__=='__main__':
     cameras().tofile('trip/camera.bin')
     cameras(True).tofile('trip/vertical.bin')

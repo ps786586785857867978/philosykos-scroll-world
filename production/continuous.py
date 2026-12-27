@@ -58,19 +58,39 @@ for placement in outcrop():
     A,offset=place_rock(vertices,placement)
     n=add(o,'Outcrop',(0,0,0))
     n.matrix_world=Matrix.Translation(Vector(offset))@Matrix(A).to_4x4()@Matrix.Translation((0,0,-106))@o.matrix_basis
-from details import arrangement
-for name,A,offset in arrangement():
+from details import arrangement,first_fig,fruit_shape
+for name,A,offset in [*arrangement(),*first_fig()]:
     o=list(src[0].objects)[int(name[1:])]
     src_transform=o.matrix_basis.copy()
     if name.startswith('r'):src_transform=Matrix.Translation((0,0,-106))@src_transform
     transform=Matrix.Translation(Vector(offset))@Matrix(A).to_4x4()@src_transform
     # Some stones have nonuniform scale in local axes. Bake the affine transform
     # into a copy so Blender preserves the full orientation.
-    n=add(o,'Sheltered edge',(0,0,0))
+    n=add(o,'First tree fruit' if (A@np.load('trip/'+name+'.npz')['v'].mean(0)+offset)[1]<10 else 'Sheltered edge',(0,0,0))
     n.data=o.data.copy()
     loc=transform.translation.copy()
     transform.translation=Vector((0,0,0))
     n.data.transform(transform)
+    if name=='b149':
+        # Apply the same nonuniform ripening as in the Metal preview.
+        coords=fruit_shape(np.load('trip/b149.npz')['v'])@A.T+offset
+        n.data.vertices.foreach_set('co',(coords-np.array(loc)).astype('f').ravel())
+        n.data.update()
+        n.name='Ripe fig on first tree'
+        mat=n.data.materials[0].copy()
+        n.data.materials[0]=mat
+        mat.name='Ripe fig | dusk'
+        nodes=mat.node_tree.nodes
+        for bs in [node for node in nodes if node.type=='BSDF_PRINCIPLED']:
+            bs.inputs['Roughness'].default_value=.77
+            color=bs.inputs['Base Color']
+            if color.is_linked:
+                previous=color.links[0].from_socket
+                muted=nodes.new('ShaderNodeHueSaturation')
+                muted.inputs['Saturation'].default_value=.68
+                muted.inputs['Value'].default_value=.77
+                mat.node_tree.links.new(previous,muted.inputs['Color'])
+                mat.node_tree.links.new(muted.outputs['Color'],color)
     n.matrix_world=Matrix.Translation(loc)
 for o in D.collections['5 Bottle: Still life on stone'].objects:
     n=add(o,'Bottle and fruit',(0,-106,0))

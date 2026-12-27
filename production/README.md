@@ -4,13 +4,15 @@ The website ships with both finished desktop and portrait movies. Only use this 
 
 ## Structure
 
-The original five locations have independent, camera-dependent planting. A single walk needs permanent geometry between landmarks. The shared `route.py` lays out a shorter, approximately 95 metre hillside, the orchard, the stone and a 900-frame camera spline. The last part of the track uses a macro lens and settles on the product. `animate.py` rolls the scanned coconut using its contact with the actual stone. `continuous.py` builds an editable Blender scene and exports those same rolling transforms.
+The original five locations have independent, camera-dependent planting. A single walk needs permanent geometry between landmarks. The shared `route.py` lays out a shorter, approximately 93 metre hillside, the orchard, the stone and a 900-frame camera spline. The last part of the track uses a macro lens and settles on the product. `animate.py` rolls the scanned coconut using its contact with the actual stone. `continuous.py` builds an editable Blender scene and exports those same rolling transforms.
 
 The Metal renderer draws the terrain, three-dimensional vegetation, stone, coconut, fruit and glass from every camera position. Its two depth maps approximate direct shadows and sky occlusion. The bottle uses a Cycles rendering projected onto the matching geometry for refraction and label detail. The camera travels continuously across all chapter boundaries. The portable web player only needs the exported movies, stills and frame index.
 
 ## Timing and staging
 
-The five website stops use frames 0, 218, 391, 632 and 899. Add one for Blender. The camera follows a smoothed curve through the hill and the orchard. The timing curve in `route.py` redistributes frames using the measured motion of the pilot render. It eases down for the close-up. The chapter buttons apply short speed ramps only at the two ends of each trip.
+The five website stops use frames 0, 218, 391, 632 and 899. Add one for Blender. The camera follows a smoothed curve through the hill and the orchard. The timing curve in `route.py` redistributes frames using the measured motion of the pilot render. It eases down for the close-up. The chapter buttons ease up to cruising speed and slow down at the destination. Native scroll follows the document without snapping. Both stop on exact source frames.
+
+The first fig uses the supplied fruit scan. `details.py` reshapes the shoulders and neck, places its stalk into the left fork of the first tree and adds lobed leaves at the joint. The opening camera passes this tree on its way to the hill. The same geometry is verified in Blender by `verify_route.py`.
 
 The clearing stays in the scene at a distance. A rise in the ground and the viewing angle reveal the stone as the path bends left. The rock and leaf arrangement in `details.py` masks the coconut until it rolls in during frames 816–862. Keep the flowers in the background focus pass to avoid sharp silhouettes in the defocused image. Portrait framing changes the amount of scenery that moves across the screen. The second render adjusts the timing between landmarks for the narrower field of view, holds the same stops and widens the lens for the final approach.
 

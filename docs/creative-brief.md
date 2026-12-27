@@ -9,7 +9,7 @@
 
 | Stop | Frame | View |
 | --- | ---: | --- |
-| First tree | 0 | A mature fig tree arches over the sunlit path. |
+| First tree | 0 | A single ripe fig hangs from the fork of the mature tree beside the path. |
 | The hill | 218 | A view across the valley introduces the scent of green leaves. |
 | Orchard | 391 | The path enters the rows of trees. The text describes milky sap. |
 | Old tree | 632 | The old trunk in the clearing brings the woody note into focus. |
