@@ -16,7 +16,7 @@
   const dist = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
   const frameAt = () => Math.round(clamp(scrollY / dist()) * last);
   let travelHeight = dist();
-  let frame = 0, active = -1, painted = -1, pending = 0, waiting = null, lastPaint = 0, direct = true;
+  let frame = 0, active = -1, painted = -1, pending = 0, waiting = null, direct = true;
   let stills = [], clips = [], requested = null;
   let mediaSuffix = '';
   const src = (i,ext) => 'public/grove/' + (i+1) + mediaSuffix + '.' + ext;
@@ -34,7 +34,6 @@
     }
     ctx.drawImage(image, 0, 0, w, h);
     painted = actual;
-    lastPaint = performance.now();
     const leg=legAt(actual);
     $('nav').style.setProperty('--progress', (leg + (actual-stops[leg])/(stops[leg+1]-stops[leg]))/4);
     $('#prev').disabled = actual===0;
@@ -98,6 +97,29 @@
     }
   }
 
+  // Native input stays proportional to the document, including tiny movements
+  // through a landmark. Smooth the response in continuous frame coordinates.
+  let position=0, velocity=0, clock=0;
+  function settle() {
+    position=painted;
+    velocity=clock=0;
+  }
+  function followInput(now, direction) {
+    if (!clock || direction*velocity<0 || direction*(position-painted)<-.5) settle();
+    const dt=clock ? Math.max(1,Math.min(34,now-clock)) : 1000/60;
+    clock=now;
+    // Critically damped response. No snapping, overshoot or extra scroll distance.
+    const tau=42;
+    const dx=position-frame;
+    const decay=Math.exp(-dt/tau);
+    const v=velocity+dx/tau;
+    const next=frame+(dx+v*dt)*decay;
+    velocity=(velocity-v*dt/tau)*decay;
+    const step=Math.max(0,Math.min(24,(next-painted)*direction,Math.abs(frame-painted)));
+    position=painted+direction*step;
+    return Math.round(position);
+  }
+
   function render(now) {
     pending=0;
     const height=dist();
@@ -125,15 +147,18 @@
         return;
       }
     }
-    if (painted===frame) {waiting=null;buffering(false);return;}
+    if (painted===frame) {waiting=null;settle();buffering(false);return;}
     const direction=Math.sign(frame-painted);
     // Keep an outstanding request while it still lies between here and the
     // target. A reversal invalidates it immediately. Never queue stale gestures.
     if (waiting===null || (waiting-painted)*direction<=0 || (frame-waiting)*direction<0) {
-      const dt=Math.max(9,Math.min(24,now-lastPaint));
-      const distance=Math.abs(frame-painted);
-      const step=flight || painted<0 ? distance : Math.min(24,Math.ceil(distance*(1-Math.exp(-dt/61))));
-      waiting=painted+direction*step;
+      if (flight || painted<0) {
+        settle();
+        waiting=frame;
+      } else {
+        waiting=followInput(now,direction);
+        if (waiting===painted) {waiting=null;queue();return;}
+      }
     }
     const leg=legAt(waiting);
     load(leg);
@@ -150,6 +175,7 @@
     show(image,waiting);
     waiting=null;
     if (painted!==frame) queue();
+    else settle();
     // Warm the next six samples before crossing a file boundary. Keep the
     // outgoing group for a short reversal, then free its decoded surfaces.
     clips.forEach((c,j)=>{
@@ -169,6 +195,7 @@
     waiting=null;
     buffering(false);
     painted=-1;
+    settle();
     direct=true;
     mediaSuffix=portrait.matches?'-p':'';
     stills=[];
@@ -189,6 +216,7 @@
     if (i<0 || i>=links.length) return;
     if (dialog.open) dialog.close();
     if (record && location.hash!==links[i].hash) history.pushState(null,'',links[i].hash);
+    settle();
     direct=instant;
     requested=i;
     scrollTo({top:dist()*stops[i]/last,behavior:'instant'});
@@ -198,6 +226,16 @@
     const i=links.findIndex(a=>a.hash===location.hash);
     go(i<0?0:i,false);
   }
+  // Integrate an eased velocity ramp. Velocity joins the cruise smoothly
+  // and reaches zero at the exact requested frame in either direction.
+  function travelFraction(t,ramp) {
+    const edge=Math.min(t,1-t);
+    const x=edge/ramp;
+    const area=edge<ramp ? ramp*x*x*(.25+x*(.5-.25*x)) : edge-ramp/2;
+    const travelled=area/(1-ramp);
+    return t<.5 ? travelled : 1-travelled;
+  }
+
   function travelTo(i,walk=false) {
     if (i<0 || i>=links.length) return;
     if (dialog.open) dialog.close();
@@ -206,8 +244,9 @@
     if(f===target) return go(i);
     cancelFlight();
     const distance=Math.abs(target-f);
-    const duration=walk ? Math.max(330,distance*25)
-                        : Math.min(5100,Math.max(340,distance*15.5));
+    const cruise=walk ? Math.max(260,distance*24) : Math.min(4900,Math.max(260,distance*15));
+    const ease=Math.min(walk ? 1080 : 860,cruise*.43);
+    const duration=cruise+ease;
     requested=null;
     direct=false;
     waiting=null;
@@ -219,11 +258,7 @@
       if (Math.abs(frameAt()-painted)<9) elapsed+=Math.max(0,Math.min(45,now-previous));
       previous=now;
       const t=clamp(elapsed/duration);
-      // Only ramp at the ends. Keep the speed through the grove uniform.
-      const ramp=Math.min(.09,240/duration);
-      const edge=Math.min(t,1-t);
-      const travel=(edge<ramp ? edge*edge/(2*ramp) : edge-ramp/2)/(1-ramp);
-      const progress=t<.5 ? travel : 1-travel;
+      const progress=travelFraction(t,ease/duration);
       if(t>=1 || distance*(1-progress)<.52) return go(i,true,false);
       scrollTo(0,dist()*(f+(target-f)*progress)/last);
       flight=requestAnimationFrame(advance);

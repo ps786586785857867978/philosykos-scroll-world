@@ -14,7 +14,7 @@ Scroll or swipe in either direction. Choose a chapter to travel to it. Use the l
 
 ## Playback
 
-The same 95 metre tracking shot runs from beneath the canopy of the first tree, up and over the crest, through the orchard and down to the bottle. Native scroll position maps to 900 frames at 30 fps. Chapter controls animate that same scroll position. Manual gestures cancel the guided motion. A short smoothing interval absorbs individual mouse wheel ticks. The canvas and text are updated together, using the frame that was actually drawn.
+The camera starts beside a ripe fig growing from the fork of the first tree. It travels up and over the crest, through the orchard and down to the bottle. Native scroll position maps to 900 frames at 30 fps. Chapter controls animate that same scroll position. Manual gestures cancel the guided motion. A damped response softens individual mouse wheel ticks. Guided travel eases into and out of each selected chapter, holding its exact frame until the next gesture. The canvas and text are updated together, using the frame that was actually drawn.
 
 The footage is split for delivery at frames 218, 391 and 632. Adjacent clips share a single source frame at each join. H.264 keyframes are spaced six frames apart. On a secure site or localhost, supported browsers can start decoding groups of frames using WebCodecs as the bytes arrive. A small cache keeps nearby samples available in both directions. Browsers without WebCodecs seek in the same movies with HTML video. Chapter stills support entry, reduced motion and unavailable movies. A reduced-motion preference skips all movie requests.
 
@@ -37,5 +37,7 @@ With Playwright installed and Chrome available, run `node tests/walk.cjs` while 
 Run `python3 tests/media.py` with NumPy and OpenCV installed to decode both sets of clips, check frame counts and sizes, screen for blank frames and compare the joins.
 
 Run `python3 tests/pace.py` to estimate the variation in visible motion across the main walk. It uses optical flow to compare groups of 25 frames, checks for sudden jumps and tests the final slowdown separately.
+
+Run `node tests/landings.cjs` to check acceleration and deceleration, exact stops, and single-frame movement on both sides of chapter boundaries. Set `PHONE=1` for the portrait layout.
 
 Run `node tests/sweep.cjs` to scroll down and back at speed. Set `PHONE=1` for the portrait test. It records every source drawn to the canvas, checks direction, fails if a still is inserted during motion and reports the time between draws. The rotation test in `walk.cjs` deliberately blocks the final portrait still to exercise the matching video frame.
