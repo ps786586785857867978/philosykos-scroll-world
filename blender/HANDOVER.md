@@ -38,7 +38,7 @@ This branch is work in progress. Nothing here is on the live site, and nothing g
 | `scan/props.py` | Final tree, stone, bottle, coconut, and the fig's ripening (`age_at`, `split_at`) |
 | `kit/`, `tree/tree.py` | Shared modelling and materials: figs, leaves, bark, bottle |
 | `scan/lab/` | Turns rendered frames into finished pictures and film |
-| `scan/assemble.py`, `scan/review.py` | Encode for the web; join the parts into one video. `assemble.py` does not run yet: it needs `tween.py` and the finished stills in `scan/fin/`, which were never saved here |
+| `scan/assemble.py`, `scan/review.py` | Make the site's videos, stills and `frames.js` from the finished parts; join the parts into one video |
 | `scan/get.py`, `scan/list`, `scan/list2` | Where the scanned models came from |
 | `pictures/` | Stills shown to the owner |
 
