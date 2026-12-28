@@ -38,7 +38,7 @@ This branch is work in progress. Nothing here is on the live site, and nothing g
 | `scan/props.py` | Final tree, stone, bottle, coconut, and the fig's ripening (`age_at`, `split_at`) |
 | `kit/`, `tree/tree.py` | Shared modelling and materials: figs, leaves, bark, bottle |
 | `scan/lab/` | Turns rendered frames into finished pictures and film |
-| `scan/assemble.py`, `scan/review.py` | Encode for the web; join the parts into one video |
+| `scan/assemble.py`, `scan/review.py` | Encode for the web; join the parts into one video. `assemble.py` does not run yet: it needs `tween.py` and the finished stills in `scan/fin/`, which were never saved here |
 | `scan/get.py`, `scan/list`, `scan/list2` | Where the scanned models came from |
 | `pictures/` | Stills shown to the owner |
 
@@ -82,9 +82,16 @@ The first finished part (fig to hill) was not good enough to show:
 
 All three came from step 2, not from the Blender scene. `gather5.c` and the fig rule in `light.py` (`places`, `like`) fix them. Checked on single pictures at frames 50, 130 and 218. **Not yet checked in motion.**
 
+## Changed in the scene since the stills in `pictures/`
+
+Checked in small test frames only, not yet in the finished film.
+
+- The long branch at the top left of the hill is gone, at the owner's request. It was nearly six metres long.
+- The branch beside the fig no longer looks like a knot at frames 44 to 54. The camera looks straight along its far part, so its bends piled up. `first.py` now keeps that part calmer.
+- Two round leaves by the trunk, around frames 66 to 98, looked like unripe figs. `lone_leaf` in `props.py` hides them.
+
 ## Still to check
 
-- The curled end of the branch beside the fig, frames 44 to 54. It looks like a knot: decide if it makes sense.
 - Steadiness near the fig and the stone while they move.
 - The tall version with the current method.
 - Every part in motion before it is shown: flicker, jumps, blank frames.

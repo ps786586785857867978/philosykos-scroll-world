@@ -11,21 +11,7 @@ def bigleaf(name, e, gd, stalk, size, tip, face, r, kind=None, bend=1.):
     j = e + unit(gd) * stalk; B = grove.basis(tip, face) * size; B[:, 0] *= 1 if r.random() < .5 else -1; q = np.full(len(x), r.random())
     kit.mesh(name, (np.stack([x, y, zz], -1) @ B.T + j) * 100, tri, LM[(0 if len(xy) > 3000 else 2) + int(r.integers(2))], uv=uv, attrs={'rnd': np.stack([q] * 3, -1)}); t = unit(tip)
     if stalk > .01: grove.tube(name + ' stalk', [e * 100, (e * .5 + j * .5 + [0, 0, .004]) * 100, (j - t * .006) * 100, (j + t * .012) * 100], [.23, .17, .15, .13], stalk_, 12)
-def corner():
-    """The limb of the tree on the left that reaches over the crest. It leaves that tree's own fork, so it is never seen starting in mid-air."""
-    spot, *_ = viewer(218); fr = np.random.default_rng(a.frame); tx, ty = -6.4 + OFF[0], 10.8 + OFF[1]; tz = float(ground(tx, ty)); up_ = lambda x, y, h: np.array([x, y, float(ground(x, y)) + h])
-    limb = [np.array([tx + .10, ty + .08, tz + 1.15]), np.array([tx + .55, ty + .65, tz + 2.15]), up_(-3.45, -.55, 2.95), up_(-2.45, .75, 3.10), spot(-900, -420, 1.7)]; twig = limb + [spot(-260, -190, 1.25), spot(-40, -70, 1.12), spot(150, 0, 1.02), spot(330, 34, .98), spot(480, 40, 1.0)]
-    grove.tube('Reaching limb', [p * 100 for p in twig], [5.6, 4.3, 3.2, 2.4, 1.6, .98, .80, .62, .42, .06], bark_, 28, knots=.18); wp = grove.leaf_spline(np.array(twig[5:]) * 100, .5) / 100
-    for i, t in enumerate(np.linspace(.22, .96, 10)):
-        gd = [fr.uniform(-.5, .9), fr.uniform(-.2, .8), fr.uniform(-.25, .5)]; bigleaf(f'Corner leaf {i}', wp[int(t * (len(wp) - 1))], gd, fr.uniform(.05, .09), fr.uniform(.13, .175), np.array(unit(gd)) * [.7, .7, .07] + [fr.uniform(-.2, .5), .1, -fr.uniform(.5, 1.0)], np.array([0, -.55, .75]) + SUNV * .3 + fr.normal(0, .22, 3), fr)
-    # side shoots with their own leaves, all the way back to the crown
-    q = np.random.default_rng(31); lp = grove.leaf_spline(np.array(twig[:7]) * 100, 2.) / 100; n = len(lp)
-    for i, t in enumerate(np.linspace(.20, .90, 13)):
-        o = lp[int(t * (n - 1))]; along = unit(lp[min(n - 1, int(t * (n - 1)) + 4)] - o); side = np.cross(along, [0, 0, 1.]) * (1 if i % 2 else -1); d = unit(along * .55 + side * q.uniform(.4, .9) + np.array([0, 0, q.uniform(.05, .75)])); L = q.uniform(.35, .75) * (1 - .45 * max(0, t - .6) / .3); sh = [o, o + d * L * .5 + [0, 0, .04], o + d * L + [0, 0, -.03 - .10 * q.random()]]
-        grove.tube(f'Side shoot {i}', [p * 100 for p in sh], [1.05 - .4 * t, .62, .12], bark_, 14, knots=.15); sp = grove.leaf_spline(np.array(sh) * 100, 1.) / 100
-        for k_, u in enumerate(np.linspace(.30, 1., 6)):
-            e = sp[int(u * (len(sp) - 1))]; gd = unit(d * .5 + q.normal(0, .55, 3) + [0, 0, .35]); bigleaf(f'Limb leaf {i}-{k_}', e, gd, q.uniform(.05, .10), q.uniform(.13, .19), np.array(gd) * [.8, .8, .1] + [0, 0, -q.uniform(.35, 1.)], np.array([0, -.35, .85]) + SUNV * .35 + q.normal(0, .25, 3), q)
-if Y0 < 14: corner()
+# nothing reaches into the hill view: a limb long enough to get there from the nearest tree would be six metres
 
 mt = dict(skin=M.skin(.12, .45, 1.55), flesh=M.flesh(), blossoms=M.blossoms(), water=M.water(), stem=stalk_)
 fig.HEIGHT = 6.2; fig.PROFILE_R = np.array([.27, .31, .40, .58, .88, 1.36, 1.80, 2.02, 2.02, 1.74, 1.32, .82, .41, .0]); fig.radius0 = fig._spline(); fig.RIBS = .42
@@ -69,10 +55,11 @@ def ripening():
     top = np.array(ns['FIGTOP'], float) + np.array(OFF, float) * 100; f = grove.Fig('Ripe fig', top, turn=math.radians(TURN), tilt=(.05, .05), size=1.30, mats=dict(mt, skin=m), seed=3, flowers=1900, dew=34); RIPE = (A_, f); print('ripening fig at', top.round(1))
 TURN = 38
 def lone_leaf():
-    # one curled pale leaf beside the trunk reads as a second, unripe fig now that the fig starts out green
-    spot, fw, rt, up = viewer(0); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); eye = np.array(pose(0)[0])
-    for px_, py_ in ((1268, 560), (1262, 600), (1280, 585)):
-        d = unit(spot(px_, py_, 1.) - eye); ok, loc, n_, i_, ob, M_ = sc.ray_cast(dg, eye.tolist(), d.tolist()); print('beside the trunk', px_, py_, ob.name if ok else None, round(float(np.linalg.norm(np.array(loc) - eye)), 2))
+    # a few leaves curl so roundly that they read as a second, unripe fig now that the fig starts out green: one at rest, two as the camera goes by
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    for f_, px_, py_ in ((0, 1268, 560), (0, 1262, 600), (0, 1280, 585), (84, 1440, 354), (84, 1257, 173)):
+        spot, fw, rt, up = viewer(f_); eye = np.array(pose(f_)[0])
+        d = unit(spot(px_, py_, 1.) - eye); ok, loc, n_, i_, ob, M_ = sc.ray_cast(dg, eye.tolist(), d.tolist()); print('beside the trunk', f_, px_, py_, ob.name if ok else None, round(float(np.linalg.norm(np.array(loc) - eye)), 2))
         if ok and ob.name.startswith('Leaf ') and 'stalk' not in ob.name:
             for n in (ob.name, ob.name.replace('Leaf ', 'Leaf stalk ')):
                 if n in bpy.data.objects: bpy.data.objects[n].hide_render = bpy.data.objects[n].hide_viewport = True

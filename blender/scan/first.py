@@ -108,7 +108,7 @@ root = tv[np.argmin(((tv - np.array([a.ax, a.ay, a.az])) ** 2).sum(1))]; print('
 h = HERO; mid = root * .5 + h * .5
 P = np.array([root - unit(h - root) * .02, root * .8 + h * .2 + [.01, 0, .015], mid + [.015, 0, .02], root * .22 + h * .78 + [.02, 0, .012], h + [.028, .045, .012], h + [-.012, -.02, .012], h + [-.055, -.06, .032], h + [-.098, -.085, .078]]) * 100
 W = leaf_spline(P, .22); n = len(W)
-s0 = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(W, axis=0), axis=1))]); env = np.clip(s0 / 14, 0, 1) * np.clip((s0[-1] - s0) / 16, .12, 1)
+s0 = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(W, axis=0), axis=1))]); env = np.clip(s0 / 14, 0, 1) * np.clip((s0[-1] - s0) / 16, .12, 1) * np.interp(s0[-1] - s0, [20, 50], [1, .12])      # calmer towards the trunk: the camera looks straight along that part, and its bends piled up into a knot
 rk = np.random.default_rng(17); kn = np.arange(0, s0[-1] + 12, 9.5); W = W + np.stack([np.interp(s0, kn, rk.normal(0, 1, len(kn)) * amp) for amp in (1.25, .8, 1.35)], -1) * env[:, None]      # a change of direction at every old joint
 ker = np.hanning(23); ker /= ker.sum(); W = np.stack([np.convolve(np.pad(c, 11, 'edge'), ker, 'valid') for c in W.T], 1); n = len(W); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(W, axis=0), axis=1))]); r0 = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, 8), [2.6, 1.75, 1.2, .78, .60, .54, .46, .30])
 nodes = s[-1] - np.cumsum(np.r_[1.2, np.linspace(1.8, 3.6, 9), 4.5, 5.5, 6.5]); nodes = nodes[nodes > 6]; back = np.linspace(nodes[-1] - 9, 16, 7); nodes = np.r_[nodes, back]
