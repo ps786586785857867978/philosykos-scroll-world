@@ -1,7 +1,7 @@
 """serial.py kinds seconds : one part after the other, one heavy job at a time; safe to stop and start again."""
 import os, subprocess as sp, sys, time, glob
 S = (__import__('os').environ['GROVE'] + '/scan/'); T0 = time.time(); LIM = float(sys.argv[2]); ST = [0, 218, 391, 632, 899]; PY = sys.executable; left = lambda: LIM - (time.time() - T0)
-FRAMES = sorted({*range(0, 66), *range(66, 586, 2), 391, *range(586, 642), *range(642, 790, 2), *range(790, 900)})
+sys.path.insert(0, S); from walk import LIGHT as FRAMES
 for k in sys.argv[1]:
     size = ['--w', '1600', '--h', '900'] if k == 'w' else ['--w', '720', '--h', '900', '--tall', '1']; suf = '-p' if k == 'n' else ''; os.makedirs(S + f'raw/{k}', exist_ok=True)
     for i in range(4):

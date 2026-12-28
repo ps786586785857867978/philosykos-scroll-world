@@ -66,7 +66,7 @@ Use `n` instead of `w` for the tall version.
 
 ## How the film is made, and why
 
-1. Blender renders one ray per quarter pixel, about 28 seconds a frame on 4 cores. Every frame is rendered where something moves by itself (0 to 65, 586 to 641, 790 to 899) and every second frame elsewhere.
+1. Blender renders one ray per quarter pixel, about 28 seconds a frame on 4 cores. `LIGHT` in `walk.py` lists the frames. Only calm stretches of the first part skip every second one: a picture without rays of its own shows grain and broken leaf edges where leaves pass close to the camera.
 2. `scan/lab/light.py` and `gather5.c` put the rays of neighbouring frames back in the scene and view them from the exact camera. This gives each picture enough light.
 3. `film2.py` cleans, adds lens blur and colour, and steadies the ground.
 
@@ -80,7 +80,9 @@ The first finished part (fig to hill) was not good enough to show:
 - thin grid lines on the trunk, around frames 100 to 130
 - stripes on the leaves at the top left, around frames 206 to 218
 
-All three came from step 2, not from the Blender scene. `gather5.c` and the fig rule in `light.py` (`places`, `like`) fix them. Checked on single pictures at frames 50, 130 and 218. **Not yet checked in motion.**
+All three came from step 2, not from the Blender scene. `gather5.c` and the fig rule in `light.py` (`places`, `like`) fix them. The finished first part no longer shows them.
+
+A fourth fault turned up there: grain and eaten edges on the leaves nearest the camera, frames 125 to 153, on every picture without rays of its own. `LIGHT` in `walk.py` now covers those frames.
 
 ## Changed in the scene since the stills in `pictures/`
 

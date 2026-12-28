@@ -48,5 +48,5 @@ class Walk:
         q.stdin.close(); assert q.wait() == 0; os.replace(out + '.part.mkv', out); print('LEG', s.kind, i + 1, len(ts), round(time.time() - t0), 's', flush=True); return True
     def ready(s, f):      # every real frame this picture draws on has been rendered
         lo, hi = max(0, f - WIN), min(899, f + WIN); return all(os.path.exists(S + f'raw/{s.kind}/{k:03d}.npz') for k in FRAMES if lo <= k <= hi) and (s.R.__setattr__('keys', sorted(int(n[:3]) for n in os.listdir(s.R.d) if n.endswith('.npz') and n[:3].isdigit())) or True)
-FRAMES = sorted({*range(0, 66), *range(66, 586, 2), 391, *range(586, 642), *range(642, 790, 2), *range(790, 900)})
+from walk import LIGHT as FRAMES
 if __name__ == '__main__': Walk(sys.argv[1]).leg(int(sys.argv[2]), float(sys.argv[3]) if len(sys.argv) > 3 else 1e9)
