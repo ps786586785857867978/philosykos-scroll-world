@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.so
+scan/raw
+scan/pic
+scan/master2/
+scan/release/
+scan/*.exr
+scan/lab/*.png
