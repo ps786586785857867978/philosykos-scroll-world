@@ -8,11 +8,10 @@ function groveRoute(aspect, profiles, last=899) {
   const to=tall ? profiles.tablet : profiles.wide;
   const t=Math.max(0,Math.min(1,tall ? (aspect-.46)/.34 : (aspect-1.1)/(16/9-1.1)));
   const knots=from.map((x,i)=>x+t*(to[i]-x));
-  const start=i=>Math.min(4*i,last);
   function distance(f) {
     if (f<=0 || f>=last) return f;
-    const i=Math.floor(f/4);
-    return knots[i]+(knots[i+1]-knots[i])*(f-start(i))/(start(i+1)-start(i));
+    const i=Math.floor(f);
+    return knots[i]+(knots[i+1]-knots[i])*(f-i);
   }
   function pose(d) {
     if (d<=0 || d>=last) return d;
@@ -22,7 +21,7 @@ function groveRoute(aspect, profiles, last=899) {
       if(knots[i]<=d) lo=i;
       else hi=i;
     }
-    return start(lo)+(start(hi)-start(lo))*(d-knots[lo])/(knots[hi]-knots[lo]);
+    return lo+(d-knots[lo])/(knots[hi]-knots[lo]);
   }
   return {distance,pose};
 }
@@ -69,7 +68,15 @@ function groveRoute(aspect, profiles, last=899) {
     return segmentProgress(f,i)<.5 ? i : i+1;
   }
   const dist = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
-  const frameAt = () => Math.round(route.pose(clamp(scrollY / dist()) * last));
+  function frameAt() {
+    const height=dist();
+    const pose=route.pose(clamp(scrollY / height)*last);
+    const whole=Math.round(pose);
+    // A programmatic chapter landing may round by half a CSS pixel.
+    // Between whole positions retain all the finer samples near a stop.
+    if (stillMode() || Math.abs(scrollY-height*fraction(whole))<=.51) return whole;
+    return times[indexAt(pose)];
+  }
   let travelHeight = dist();
   let frame = 0, active = -1, painted = -1, pending = 0, waiting = null, direct = true;
   let stills = [], clips = [], requested = null;
@@ -104,8 +111,9 @@ function groveRoute(aspect, profiles, last=899) {
     if (flight || showingPreview || canvas.classList.contains('resting')) return;
     if (stillMode() || requested!==null) canvas.classList.add('resting');
     else detailTimer=setTimeout(()=>{
-      if (!flight && waiting===null) canvas.classList.add('resting');
-    },90);
+      if (!flight && waiting===null && painted===frame && !showingPreview)
+        canvas.classList.add('resting');
+    },150);
   }
   function updateStory(actual) {
     canvas.classList.remove('resting');
@@ -175,13 +183,13 @@ function groveRoute(aspect, profiles, last=899) {
     if (painted!==stops[i]) updateStory(stops[i]);
   }
 
-  function load(i,preview=false) {
+  function load(i,preview=false,background=false) {
     const tracks=preview ? previews : clips;
     if (i<0 || i>=4 || stillMode()) return;
     const defer=!preview && slow && !previews[i]?.failed && clips.some(c=>c?.ranges && !c.deferred &&
       c.progressive && !c.closed && c.received<c.bytes?.length);
     if (tracks[i]) {
-      if (tracks[i].deferred && !defer) tracks[i].download();
+      if (tracks[i].deferred && !defer) tracks[i].download(background);
       return;
     }
     const file=preview ? src(i,'mp4').replace('.mp4','-lite.mp4') : src(i,'mp4');
@@ -194,7 +202,7 @@ function groveRoute(aspect, profiles, last=899) {
         if(pending)cancelAnimationFrame(pending);
         render(performance.now());
       } else queue();
-    },defer);
+    },defer,background);
   }
 
   // Both encodes have exactly the same camera samples. Only ask for a
@@ -280,20 +288,20 @@ function groveRoute(aspect, profiles, last=899) {
     const dt=clock ? Math.max(1,Math.min(34,now-clock)) : 1000/60;
     clock=now;
     // Critically damped response. No snapping, overshoot or extra scroll distance.
-    const tau=42;
+    const tau=30;
     const dx=position-target;
     const decay=Math.exp(-dt/tau);
     const v=velocity+dx/tau;
     const next=target+(dx+v*dt)*decay;
     velocity=(velocity-v*dt/tau)*decay;
-    const step=Math.max(0,Math.min(24,(next-here)*direction,Math.abs(target-here)));
+    // Keep fast gestures independent of the screen's refresh rate.
+    const step=Math.max(0,Math.min(dt*1.1,(next-here)*direction,Math.abs(target-here)));
     position=here+direction*step;
+    if (step>=dt*1.1) velocity=direction*1.1;
     // An interrupted flight can leave a fractional pose. Don't round back
     // across it for one draw when the next wheel gesture reverses direction.
     const pose=route.pose(position);
-    // Use the additional rendered poses through the fast turn, even during
-    // manual travel. Always finish on the requested whole source frame.
-    const sample=Math.round(pose)===frame ? frame : times[indexAt(pose)];
+    const sample=times[indexAt(pose)];
     return (sample-painted)*direction<0 ? painted : sample;
   }
 
@@ -310,13 +318,15 @@ function groveRoute(aspect, profiles, last=899) {
 
     const dest=legAt(frame);
     load(dest);
-    // Let the active movie use the available bandwidth first. On a
-    // fast link it can still finish early and warm the next chapter.
+    // Warm the next leg after 32 poses, and the previous one inside the
+    // first 80. Leave the bandwidth to the active film if it is catching up.
     const activeClip=clips[dest];
     const loaded=activeClip.bytes && activeClip.received===activeClip.bytes.length;
-    if (!slow || loaded) {
-      if ((loaded && frame-stops[dest]>32) || stops[dest+1]-frame<=24) load(dest+1);
-      if (frame-stops[dest]<80 && (loaded || frame-stops[dest]<=18)) load(dest-1);
+    const offset=frame-stops[dest];
+    const lead=Math.min(indexAt(frame)+36,base[dest+1])-base[dest];
+    if (loaded || (!slow && activeClip.ready(lead))) {
+      if (offset>32) load(dest+1,false,true);
+      if (offset<80) load(dest-1,false,true);
     }
     // At rest prepare the first group in each possible direction, including
     // on a cold entry via a chapter URL. Don't put a decoder start on click.
@@ -417,11 +427,14 @@ function groveRoute(aspect, profiles, last=899) {
     show(image,waiting,temporary);
     waiting=null;
     if (temporary) {
-      // Prepare the next lightweight clip once the current one is well
-      // underway. Do not start four full downloads on a slow connection.
-      const progress=segmentProgress(painted,leg);
-      if ((direction>0 && progress>.4) || (direction<0 && progress<.6))
-        load(leg+direction,true);
+      // On a slow link use the same early window for just the lightweight
+      // neighbor in the direction of travel. Keep the current preview ahead.
+      const next=leg+direction, offset=painted-stops[leg];
+      if (next>=0 && next<4 && ((direction>0 && offset>32) || (direction<0 && offset<80))) {
+        const entry=direction>0 ? 0 : base[leg]-base[next]-1;
+        const lead=Math.max(base[leg],Math.min(index+direction*lite.span,base[leg+1]));
+        if (!clips[next]?.ready(entry) && lite.ready(lead-base[leg])) load(next,true,true);
+      }
       if (!flight && painted===frame) {settle();queue();}
     }
     if (painted!==frame) queue();
@@ -492,12 +505,12 @@ function groveRoute(aspect, profiles, last=899) {
     const i=links.findIndex(a=>a.hash===location.hash);
     go(i<0?0:i,false);
   }
-  // Integrate an eased velocity ramp. Velocity joins the cruise smoothly
-  // and reaches zero at the exact requested frame in either direction.
+  // Integrate smoothstep velocity. Both acceleration and velocity match
+  // at the joins with the cruise and the stationary endpoints.
   function travelFraction(t,ramp) {
     const edge=Math.min(t,1-t);
     const x=edge/ramp;
-    const area=edge<ramp ? ramp*x*x*(.25+x*(.5-.25*x)) : edge-ramp/2;
+    const area=edge<ramp ? ramp*x*x*x*(1-.5*x) : edge-ramp/2;
     const travelled=area/(1-ramp);
     return t<.5 ? travelled : 1-travelled;
   }
@@ -516,9 +529,9 @@ function groveRoute(aspect, profiles, last=899) {
     const start=course.distance(f), delta=course.distance(target)-start;
     // All four adjacent walks use the same pace, regardless of the control.
     // Only long shortcuts accelerate, continuously instead of in speed tiers.
-    const rate=62 + 46*smooth((Math.abs(delta)-460)/(last-460));
+    const rate=48 + 38*smooth((Math.abs(delta)-460)/(last-460));
     const cruise=Math.max(260,Math.abs(delta)*1000/rate);
-    const ease=Math.min(800,cruise*.43);
+    const ease=Math.min(660,cruise*.43);
     const duration=cruise+ease;
     const poseAt=ms=>course.pose(start+delta*travelFraction(clamp(ms/duration),ease/duration));
     requested=null;
@@ -605,7 +618,13 @@ function groveRoute(aspect, profiles, last=899) {
     }
     queue();
   },{passive:true});
+  let layoutWidth=innerWidth;
   addEventListener('resize',()=>{
+    // Hiding mobile browser controls changes viewport height mid-gesture.
+    // Keep the existing route and scroll target during those small changes.
+    if (innerWidth===layoutWidth && Math.abs(dist()-travelHeight)<travelHeight*.02 &&
+        portrait.matches===(mediaSuffix==='-p')) return;
+    layoutWidth=innerWidth;
     const keep=requested===null ? frame : stops[requested];
     route=makeRoute();
     if (!flight) {

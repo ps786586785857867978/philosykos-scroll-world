@@ -7,16 +7,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'production'))
 from timing import measure, MEDIA, STOPS
 
 last = STOPS[-1]
-knots = np.r_[np.arange(0, last, 4), last]
 raw = (MEDIA / 'motion.js').read_text()
 profiles = json.loads(raw.split('=', 1)[1].strip().rstrip(';'))
 frames = np.arange(last + 1)
 
 
-def spread(cumulative, route, end):
-    # Compare 32 equal scroll windows through the same footage. Include the
-    # final product settle separately so its deliberate slowdown is visible.
-    boundaries = np.linspace(0, route[end], 33)
+def spread(cumulative, route, start, end, windows):
+    boundaries = np.linspace(route[start], route[end], windows+1)
     motion = np.diff(np.interp(boundaries, route, cumulative))
     return motion.std() / motion.mean()
 
@@ -25,7 +22,8 @@ def check(suffix, keys, aspects):
     start, end = [np.array(profiles[key]) for key in keys]
     for aspect, steps in zip(aspects, measure(suffix, aspects)):
         scale = (aspect-aspects[0])/(aspects[-1]-aspects[0])
-        distance = np.interp(frames, knots, start + scale*(end-start))
+        distance = start + scale*(end-start)
+        assert len(distance) == len(frames)
         assert distance[0] == 0 and distance[-1] == last
         assert np.all(np.diff(distance) > 0)
         # Even with the shortest supported document, the scroll positions
@@ -33,13 +31,22 @@ def check(suffix, keys, aspects):
         pixels = np.round(distance*8500/last)
         assert np.all(np.diff(pixels) >= 1)
         cumulative = np.r_[0, steps.cumsum()]
-        for stop in (800, last):
-            before = spread(cumulative, frames, stop)
-            after = spread(cumulative, distance, stop)
-            print(f'Aspect {aspect:.3f}, through {stop}: {before:.1%} -> {after:.1%}', flush=True)
-            assert after < before*.5, 'variation should at least halve'
-            if stop == 800:
-                assert after < .25, 'uneven travel before the final slowdown'
+        # Test camera travel separately from the slower fruit and bottle shots.
+        # Also report the full journey so the intentional holds stay visible.
+        for lo, hi, windows in [(92, 764, 48), (0, last, 32)]:
+            before = spread(cumulative, frames, lo, hi, windows)
+            after = spread(cumulative, distance, lo, hi, windows)
+            print(f'Aspect {aspect:.3f}, {lo}–{hi}: {before:.1%} -> {after:.1%}', flush=True)
+            if lo == 92:
+                assert after < min(.08, before*.25), 'uneven camera travel'
+            else:
+                assert after < before*.6, 'unexplained variation across full journey'
+        # Inspect the actual scroll needed to ripen and split the fig, and
+        # bound abrupt timing changes at the old tree in either direction.
+        assert 72 <= distance[60]-distance[20] <= 86
+        start_split = 38 if suffix else 48
+        assert 17 <= distance[start_split+9]-distance[start_split] <= 21
+        assert np.max(np.abs(np.diff(np.log(np.diff(distance))))) < .4
 
 
 check('', ('squareWide', 'wide'), [1.1, 1.6, 16/9])

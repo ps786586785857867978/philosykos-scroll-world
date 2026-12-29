@@ -2,7 +2,7 @@
    The packet indexes let the browser decode groups independently, six samples
    for originals and 24 for the temporary, smaller copies. */
 class FrameTrack {
-  constructor(url, wake, defer=false) {
+  constructor(url, wake, defer=false, background=false) {
     this.url = url;
     this.wake = wake;
     this.controller = new AbortController();
@@ -23,7 +23,7 @@ class FrameTrack {
       this.deferred=true;
       this.ranges=true;
       this.bytes=new Uint8Array(this.index.offsets.at(-1));
-    } else this.download();
+    } else this.download(background);
   }
 
   get closed() { return this.controller.signal.aborted; }
@@ -40,12 +40,13 @@ class FrameTrack {
     }, 8500);
   }
 
-  async download() {
+  async download(background=false) {
     this.deferred=false;
     this.lastProgress=performance.now();
     try {
       this.watchProgress();
-      const response = await fetch(this.url, {signal:this.controller.signal, priority:this.preview?'high':'low'});
+      const priority=background ? 'low' : this.preview ? 'high' : 'auto';
+      const response = await fetch(this.url, {signal:this.controller.signal, priority});
       if (!response.ok) throw new Error('Film missing');
       this.ranges = response.headers.get('accept-ranges') === 'bytes';
       if (!this.progressive && this.ranges) {

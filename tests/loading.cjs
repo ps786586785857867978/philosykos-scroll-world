@@ -14,7 +14,7 @@ const media=path.join(__dirname,'..','public','grove');
       const page=await browser.newPage({viewport:{width,height}});
       const errors=[];
       page.on('pageerror',e=>errors.push(String(e)));
-      // Use the shipped bytes, but suspend normal streams after one GOP.
+      // Pause the stream after one group, then repeat with a safe lead.
       await page.addInitScript(()=>{
         const request=window.fetch;
         window.movies=[];
@@ -33,7 +33,8 @@ const media=path.join(__dirname,'..','public','grove');
             return request(url,options);
           }
           movies.push(file);
-          const data=await request(url,{headers:{Range:'bytes=0-'+(offsets[6]-1)}});
+          const lead=sessionStorage.getItem('buffered') ? 162 : 6;
+          const data=await request(url,{headers:{Range:'bytes=0-'+(offsets[lead]-1)}});
           const bytes=new Uint8Array(await data.arrayBuffer());
           return new Response(new ReadableStream({
             start(controller){controller.enqueue(bytes);}
@@ -84,8 +85,21 @@ const media=path.join(__dirname,'..','public','grove');
         if(n>=6)assert(seen.ranges.some(([name,bytes])=>name===file&&bytes===range),'wrong byte range');
       }
       assert(await page.evaluate(()=>previewFrames>0),'buffering never showed the lighter film');
+      await page.evaluate(()=>sessionStorage.setItem('buffered','1'));
+      await page.reload();
+      await held(0);
+      for (const n of [32,33]) {
+        await page.evaluate(n=>{
+          const along=groveRoute(innerWidth/innerHeight,groveMotion).distance(n);
+          scrollTo(0,along*(document.documentElement.scrollHeight-innerHeight)/899);
+        },n);
+        await held(n);
+        const files=await page.evaluate(()=>movies);
+        assert.deepEqual(files,n===32?['1'+suffix]:['1'+suffix,'2'+suffix],
+            'start the next film just after 32 poses when the current one is ahead');
+      }
       assert.deepEqual(errors,[]);
-      console.log(width,'exact forward and reverse samples with the main streams suspended');
+      console.log(width,'exact samples with suspended streams and early preload with partial buffer');
       await page.close();
     }
   }finally {await browser.close();}

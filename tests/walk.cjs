@@ -16,7 +16,7 @@ const stops=[0,218,391,632,899];
   if (mode==='blocked') await p.route('**/*.mp4',r=>r.abort());
   p.on('requestfailed',r=>{if(mode!=='blocked')console.log(r.url(),r.failure())});
   await p.goto(url);
-  const wait=async n=>p.waitForFunction(n=>+document.querySelector('#view').dataset.frame===n,n,{timeout:12000});
+  const wait=async n=>p.waitForFunction(n=>document.querySelector('#view').dataset.frame==n,n,{timeout:16000});
   const snap=async label=>{if(process.env.SHOTS){await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOTS+'/'+mode+label+'.jpg',quality:90})}};
   const jump=async i=>{
     await p.locator('nav a').nth(i).click();

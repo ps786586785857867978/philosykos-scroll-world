@@ -13,7 +13,7 @@ button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offs
 button:disabled{opacity:.42;cursor:default}
 svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .defs,.sr{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
-#walk{height:1600vh;height:1600svh;min-height:9600px}
+#walk{height:1960vh;height:1960svh;min-height:11700px}
 .stage{position:fixed;inset:0;isolation:isolate;overflow:hidden}
 #opening img,#view,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-3}
 #view{z-index:-2;object-position:var(--focus,50%) center}

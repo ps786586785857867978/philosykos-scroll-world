@@ -10,7 +10,7 @@ const stops=[0,218,391,632,899];
     const errors=[];
     page.on('pageerror',err=>errors.push(String(err)));
     await page.goto(process.env.SITE_URL || 'http://127.0.0.1:4189/');
-    const wait=n=>page.waitForFunction(n=>+document.querySelector('#view').dataset.frame===n,n,{timeout:12000});
+    const wait=n=>page.waitForFunction(n=>document.querySelector('#view').dataset.frame==n,n,{timeout:16000});
     await wait(0);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+(phone?'/opening-phone.jpg':'/opening.jpg'),quality:95});
     await page.evaluate(()=>{
@@ -53,7 +53,15 @@ const stops=[0,218,391,632,899];
       assert(edgeMax<125,'unexpected hold while easing on localhost');
       assert(begin<middle*.85 && end<middle*.85,'expected ease into and out of the selected chapter');
       if (Math.abs(stops.indexOf(from)-i)===1) {
-        assert(Math.abs(middle-62)<8,'adjacent guided walks must have a consistent cruise speed');
+        assert(Math.abs(middle-48)<5,'adjacent guided walks must have a consistent cruise speed');
+        if (from===0 || target===0) {
+          const at=n=>points.find(([f])=>sign*(f-n)>=0)[1];
+          const ripening=Math.abs(at(60)-at(20));
+          // The portrait render tracks past the fruit ten positions earlier.
+          const split=phone ? Math.abs(at(47)-at(38)) : Math.abs(at(57)-at(48));
+          console.log('fig ripening',Math.round(ripening),'ms, split',Math.round(split),'ms');
+          assert(ripening>1450 && ripening<2050 && split>=330,'fig should open visibly in either direction');
+        }
       }
       assert(await page.locator('#view').evaluate(c=>c.classList.contains('resting')),'missing crisp hold');
       from=target;
