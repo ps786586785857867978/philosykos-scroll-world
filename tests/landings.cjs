@@ -23,6 +23,10 @@ const stops=[0,218,391,632,899];
       new MutationObserver(()=>historyOfFrames.push([+view.dataset.frame,performance.now()]))
         .observe(view,{attributes:true,attributeFilter:['data-frame']});
     });
+    const along=await page.evaluate(()=>{
+      const course=groveRoute(innerWidth/innerHeight,groveMotion);
+      return Object.fromEntries(groveFrames.times.map(f=>[f,course.distance(f)]));
+    });
     let from=0;
     for(const i of [1,2,3,4,3,2,1,0,4,0]){
       const target=stops[i],sign=Math.sign(target-from);
@@ -36,23 +40,27 @@ const stops=[0,218,391,632,899];
       const points=await page.evaluate(()=>historyOfFrames.map(([f,t])=>[f,t-window.started]));
       assert.equal(points.at(-1)[0],target);
       assert(points.every(([f],j)=>sign*(f-(j?points[j-1][0]:from))>0),'reversal or movement after reaching the target');
-      const length=Math.abs(target-from);
-      const when=p=>p===0 ? 0 : points.find(([f])=>sign*(f-from)>=length*p)[1];
+      const length=Math.abs(along[target]-along[from]);
+      const when=p=>p===0 ? 0 : points.find(([f])=>sign*(along[f]-along[from])>=length*p)[1];
       const rate=(a,b)=>Math.round(1000*length*(b-a)/(when(b)-when(a)));
       const begin=rate(0,.05),middle=rate(.4,.6),end=rate(.95,1);
       const gaps=points.map(([,t],j)=>Math.round(t-(points[j-1]?.[1]??0)));
       const edgeMax=Math.max(...gaps.slice(0,8),...gaps.slice(-8));
-      console.log(from,'to',target,'frames/sec',begin,middle,end,
+      console.log(from,'to',target,'distance/sec',begin,middle,end,
         'ms to first draw',gaps[0],'last gap',gaps.at(-1),'max edge',edgeMax,'max overall',Math.max(...gaps));
       assert(Math.abs(points[0][0]-from)<1 && Math.abs(points.at(-2)[0]-target)<1,
         'missing approach or departure camera samples');
       assert(edgeMax<125,'unexpected hold while easing on localhost');
       assert(begin<middle*.85 && end<middle*.85,'expected ease into and out of the selected chapter');
+      if (Math.abs(stops.indexOf(from)-i)===1) {
+        assert(Math.abs(middle-62)<8,'adjacent guided walks must have a consistent cruise speed');
+      }
+      assert(await page.locator('#view').evaluate(c=>c.classList.contains('resting')),'missing crisp hold');
       from=target;
     }
     // A user can still scroll a single frame on either side of a chapter.
     for(const target of [218,219,218,217,218,391,390,392,632,633,631,899,898,0]){
-      await page.evaluate(n=>scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*n/899),target);
+      await page.evaluate(n=>scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*groveRoute(innerWidth/innerHeight,window.groveMotion).distance(n)/899),target);
       await wait(target);
     }
     assert.deepEqual(errors,[]);

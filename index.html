@@ -12,11 +12,18 @@
   <link rel="preload" href="public/grove/1-p.webp" as="image" media="(aspect-ratio <= 1/1)">
   <link rel="stylesheet" href="styles.css">
   <script defer src="public/grove/frames.js"></script>
+  <script defer src="public/grove/motion.js"></script>
   <script defer src="player.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
   <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <filter id="still-detail" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feConvolveMatrix order="3" kernelMatrix="-1 -2 -1 -2 32 -2 -1 -2 -1" divisor="20" edgeMode="duplicate" preserveAlpha="true"/>
+    </filter>
+    <filter id="still-detail-2x" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feConvolveMatrix order="5" kernelMatrix="-1 -2 -2 -2 -1  -2 -2 -3 -2 -2  -2 -3 120 -3 -2  -2 -2 -3 -2 -2  -1 -2 -2 -2 -1" divisor="72" edgeMode="duplicate" preserveAlpha="true"/>
+    </filter>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
     <symbol id="leaf" viewBox="0 0 48 48">
       <path d="M8 44q6-10 10-13C3 33 4 22 3 19c4-1 9 2 11 0-5-8-4-10-4-14 3 0 9 2 11 5q3 6 6 5C29 8 38 5 44 5c0 6-1 12-10 17q-2 2 3 4c4 1 6 4 7 6-6 4-11 5-18 1q-2 2 3 10c-6 1-13-3-11-12L39 10M32 30l-11-2-4-11m-2 9-6-3m18-1 1-5"/>

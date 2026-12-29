@@ -8,7 +8,7 @@ const site=process.env.SITE_URL || 'http://127.0.0.1:4189/';
 const local=pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const wait=(page,frame)=>page.waitForFunction(f=>document.querySelector('#view').dataset.frame==f,frame,{timeout:15000});
 async function seek(page,frame) {
-  await page.evaluate(f=>scrollTo(0,f*(document.documentElement.scrollHeight-innerHeight)/899),frame);
+  await page.evaluate(f=>scrollTo(0,groveRoute(innerWidth/innerHeight,window.groveMotion).distance(f)*(document.documentElement.scrollHeight-innerHeight)/899),frame);
   await wait(page,frame);
 }
 (async()=>{

@@ -54,12 +54,12 @@ const stops=[0,218,391,632,899];
   await p.keyboard.press('ArrowLeft');await wait(632);
   if (mode==='reduced')assert.equal(movies.length,0);
   if (mode==='desktop'||mode==='phone') {
-    const scroll=async n=>p.evaluate(n=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*n/899),n);
+    const scroll=async n=>p.evaluate(n=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*groveRoute(innerWidth/innerHeight,window.groveMotion).distance(n)/899),n);
     for(const n of [17,45,79,138,284,352,810,837,853,885,423,381,321,242,113,67,4]){
       await scroll(n);await wait(n);
       if([45,810,837,853,885].includes(n))await snap('f'+n);
     }
-    await p.evaluate(async()=>{for(const n of [134,260,5,404,120,350,27,370,145,32]){scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*n/899);await new Promise(requestAnimationFrame)}});
+    await p.evaluate(async()=>{for(const n of [134,260,5,404,120,350,27,370,145,32]){scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*groveRoute(innerWidth/innerHeight,window.groveMotion).distance(n)/899);await new Promise(requestAnimationFrame)}});
     await wait(32);
     await jump(4);await jump(1);await p.goBack();await wait(899);
     if(mode==='desktop')await p.route('**/5-p.webp',r=>r.abort());
