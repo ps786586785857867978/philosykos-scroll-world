@@ -31,7 +31,17 @@ Scroll or swipe in either direction. Choose a chapter name, numbered marker, arr
 
 Left and right arrows move between stops. Home and End go to the first tree and the bottle. **Scent notes** links each note to a view. Escape closes either dialog. At the end, **Discover the fragrance** opens the official product page and **Walk again** retraces the route.
 
-## Preview this branch
+## How I used Python and Codex
+
+The live site runs in your browser using **HTML, CSS and vanilla JavaScript**. JavaScript maps your scroll position to a frame in the film. Scroll up and the same sequence plays in reverse. **Visitors don’t need to install Python.**
+
+I used Codex to help develop the site and run Python scripts during production and testing.
+
+- **Local preview** — I ran a temporary web server on my computer to try the site before publishing it.
+- **Video analysis** — I compared the last frame of each clip with the first frame of the next, checked sharpness at stops and measured camera movement to even out the pace.
+- **Quality checks** — I scanned the films for blank frames and sudden changes in brightness that could look like flashes. I also checked that local links pointed to files in the repository.
+
+## Optional local preview
 
 Open `index.html` in Chrome for a local preview using native video. For the progressive player, run the following command at the repository root and visit [localhost](http://127.0.0.1:4189/).
 
