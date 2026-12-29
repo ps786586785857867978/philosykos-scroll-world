@@ -18,11 +18,24 @@ class FrameTrack {
 
   get closed() { return this.controller.signal.aborted; }
 
+  // A stalled connection is not a fetch error. Stop waiting if the request
+  // stops making progress, so a chapter link can still reach its poster.
+  watchProgress() {
+    clearTimeout(this.stall);
+    this.stall = setTimeout(()=>{
+      if (this.closed) return;
+      this.failed=true;
+      this.close();
+      this.wake();
+    }, 8500);
+  }
+
   async download() {
     try {
+      this.watchProgress();
       const response = await fetch(this.url, {signal:this.controller.signal});
       if (!response.ok) throw new Error('Film missing');
-      if (!this.progressive || !response.body) {
+      if (!response.body || !this.index) {
         this.useVideo(URL.createObjectURL(await response.blob()));
         return;
       }
@@ -31,6 +44,8 @@ class FrameTrack {
       while (!this.closed) {
         const {done, value} = await reader.read();
         if (done) break;
+        if (this.closed || this.video) return;
+        this.watchProgress();
         // The last MP4 packet can precede container metadata.
         const n = Math.min(value.length,this.bytes.length-this.received);
         this.bytes.set(value.subarray(0,n),this.received);
@@ -40,10 +55,13 @@ class FrameTrack {
           this.wake();
         }
       }
-      if (!this.closed && this.received !== this.bytes.length) this.fallback();
+      clearTimeout(this.stall);
+      if (this.closed || this.video) return;
+      if (this.received!==this.bytes.length) throw new Error('Film truncated');
+      if (!this.progressive) this.playFromBlob();
       this.wake();
     } catch (e) {
-      if (!this.closed) { this.failed=true; this.wake(); }
+      if (!this.closed) {this.failed=true;this.close();this.wake();}
     }
   }
 
@@ -59,6 +77,7 @@ class FrameTrack {
     this.controller.abort();
     this.releaseFrames();
     clearTimeout(this.timeout);
+    clearTimeout(this.stall);
     if (this.video) {
       this.video.removeAttribute('src');
       this.video.load();
@@ -70,8 +89,15 @@ class FrameTrack {
     if (this.closed || !this.progressive) return;
     this.progressive=false;
     this.releaseFrames();
-    this.useVideo(this.received===this.bytes.length ?
-      URL.createObjectURL(new Blob([this.bytes],{type:'video/mp4'})) : this.url);
+    clearTimeout(this.timeout);
+    if (this.received===this.bytes.length) this.playFromBlob();
+  }
+
+  playFromBlob() {
+    // Native seeking needs byte ranges. A local blob also works on hosts
+    // that only support whole-file HTTP responses.
+    this.useVideo(URL.createObjectURL(new Blob([this.bytes],{type:'video/mp4'})));
+    this.bytes=null;
   }
 
   useVideo(src) {
@@ -81,8 +107,9 @@ class FrameTrack {
     const v=this.video=document.createElement('video');
     v.preload='auto';
     v.muted=v.playsInline=true;
-    v.addEventListener('loadeddata',this.wake);
-    v.addEventListener('error',()=>{ if (!this.closed) {this.failed=true;this.wake();} });
+    this.watchProgress();
+    v.addEventListener('loadeddata',()=>{clearTimeout(this.stall);this.wake();});
+    v.addEventListener('error',()=>{if (!this.closed) {this.failed=true;this.close();this.wake();}});
     v.addEventListener('seeked',()=>{
       clearTimeout(this.timeout);
       this.available=this.seeking;

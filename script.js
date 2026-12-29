@@ -8,8 +8,10 @@
   const last = stops.at(-1);
   // Movie indices are denser near the stops. The scroll scale, chapter
   // markers, captions and camera still share the original 0…899 clock.
-  const times = window.groveFrames?.times || Array.from({length:last+1},(_,i)=>i);
+  const times = window.groveFrames?.times || [];
   const base = stops.map(f=>times.indexOf(f));
+  // Falling back to integer sample indices would put every join in the wrong place.
+  const indexed = base.every(n=>n>=0) && typeof FrameTrack==='function';
   function indexAt(f) {
     let lo=0, hi=times.length-1;
     while (lo+1<hi) {
@@ -24,6 +26,8 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(aspect-ratio <= 1/1)');
   const clamp = n => Math.min(1, Math.max(0, n));
+  const smooth = n => {const t=clamp(n); return t*t*(3-2*t);};
+  const stillMode = () => reduced.matches || !indexed;
   const nearest = f => cuts.filter(c => f >= c).length;
   const legAt = f => Math.min(3, stops.filter(n => n <= f).length - 1);
   const dist = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
@@ -46,6 +50,11 @@
       canvas.height = h;
     }
     ctx.drawImage(image, 0, 0, w, h);
+    $('#opening').hidden=true;
+    updateStory(actual);
+  }
+
+  function updateStory(actual) {
     painted = actual;
     const leg=legAt(actual);
     $('nav').style.setProperty('--progress', (leg + (actual-stops[leg])/(stops[leg+1]-stops[leg]))/4);
@@ -55,10 +64,12 @@
     const hint = actual===last ? 'Walk again' : actual===0 ? 'Scroll to explore' : 'Keep walking';
     if ($('#hint-text').textContent !== hint) $('#hint-text').textContent=hint;
     canvas.dataset.frame = actual;
-    $('#opening').hidden=true;
-    const u=clamp((actual-680)/130);
-    const reveal=u*u*(3-2*u);
-    $('.stage').style.setProperty('--reveal',reveal);
+    // Keep the opening fruit in a narrow crop until it splits. A function
+    // of the painted pose keeps both directions and direct entry identical.
+    const split = portrait.matches ? 44 : 52;
+    const track = smooth(actual/split) * (1-smooth((actual-split-5)/110));
+    canvas.style.setProperty('--focus', (50 + 50*track)+'%');
+    $('.stage').style.setProperty('--reveal',smooth((actual-680)/130));
 
     const i = nearest(actual);
     if (active !== i) {
@@ -73,7 +84,7 @@
       $('#announce').textContent = links[i].getAttribute('aria-label');
     }
     const distance = Math.abs(actual - stops[i]);
-    const opacity = reduced.matches ? 1 : clamp(((i === 4 ? 38 : 78) - distance) / 30);
+    const opacity = stillMode() ? 1 : clamp(((i === 4 ? 38 : i === 0 ? 56 : 78) - distance) / 30);
     $('#copy').style.opacity = opacity;
     $('#copy').inert = opacity < .45;
   }
@@ -85,17 +96,23 @@
       img.src=src(i,'webp');
     }
     const img=stills[i];
-    if (img.complete && img.naturalWidth) show(img,stops[i]);
-    else if (!reduced.matches && img.complete) {
+    if (!img.complete) return;
+    if (img.naturalWidth) return show(img,stops[i]);
+    if (!stillMode()) {
       const leg=legAt(stops[i]);
       load(leg);
-      const movie=clips[leg].sample(base[i]-base[leg],0);
-      if (movie) show(movie,stops[i]);
+      if (!clips[leg].failed) {
+        const movie=clips[leg].sample(base[i]-base[leg],0);
+        if (movie) show(movie,stops[i]);
+        return;
+      }
     }
+    // Preserve the last good picture and keep the story and CTA usable offline.
+    if (painted!==stops[i]) updateStory(stops[i]);
   }
 
   function load(i) {
-    if (i<0 || i>=4 || reduced.matches || clips[i]) return;
+    if (i<0 || i>=4 || stillMode() || clips[i]) return;
     clips[i]=new FrameTrack(src(i,'mp4'),()=>{
       // The decoder may finish well before the next refresh. Complete an
       // outstanding draw now rather than losing a refresh to the wake-up.
@@ -158,7 +175,7 @@
     }
     travelHeight=height;
     frame=guidedFrame ?? frameAt();
-    if (reduced.matches) { poster(nearest(frame));return; }
+    if (stillMode()) { poster(nearest(frame));return; }
 
     const dest=legAt(frame);
     load(dest);
@@ -201,8 +218,14 @@
         if (waiting===painted) {waiting=null;queue();return;}
       }
     }
-    const leg=legAt(waiting);
+    let leg=legAt(waiting);
     load(leg);
+    // An unavailable intermediate clip must not strand a fast scroll in a
+    // preceding chapter when the requested frame itself is available.
+    if (clips[leg].failed && !flight && !clips[dest].failed) {
+      waiting=frame;
+      leg=dest;
+    }
     const clip=clips[leg];
     if (clip.failed) {
       waiting=null;
@@ -251,11 +274,12 @@
 
   // Only explicit navigation animates the page. A wheel, touch or keyboard input immediately takes over.
   let flight = 0, guidedFrame=null;
-  function cancelFlight() {
+  function cancelFlight(event) {
     if (!flight) return;
     cancelAnimationFrame(flight);
     flight = 0;
     guidedFrame=waiting=null;
+    if (event && location.hash) history.replaceState(null,'',location.pathname+location.search);
     settle();
     queue();
   }
@@ -287,19 +311,33 @@
     return t<.5 ? travelled : 1-travelled;
   }
 
+  // Give the opening split and the sharp turn toward the old tree more
+  // viewing time on guided journeys. Native scroll still maps 1:1 to poses.
+  const pathLength = f => f + 24*smooth((f-24)/36) + 52*smooth((f-568)/82);
+  function pathPose(d) {
+    let lo=0, hi=last;
+    for(let i=0;i<20;i++) {
+      const mid=(lo+hi)/2;
+      if(pathLength(mid)<d) lo=mid;
+      else hi=mid;
+    }
+    return (lo+hi)/2;
+  }
+
   function travelTo(i,walk=false) {
     if (i<0 || i>=links.length) return;
     if (dialog.open) dialog.close();
-    if(reduced.matches || painted<0) return go(i);
+    if(stillMode() || painted<0) return go(i);
     const f=painted,target=stops[i];
     if(f===target) return go(i);
     cancelFlight();
     const distance=Math.abs(target-f);
     const rate=walk ? 1000/24 : distance>750 ? 120 : distance>480 ? 90 : 60;
-    const cruise=Math.max(260,distance*1000/rate);
+    const start=pathLength(f), delta=pathLength(target)-start;
+    const cruise=Math.max(260,Math.abs(delta)*1000/rate);
     const ease=Math.min(walk ? 900 : 800,cruise*.43);
     const duration=cruise+ease;
-    const poseAt=ms=>f+(target-f)*travelFraction(clamp(ms/duration),ease/duration);
+    const poseAt=ms=>pathPose(start+delta*travelFraction(clamp(ms/duration),ease/duration));
     requested=null;
     direct=false;
     waiting=null;
