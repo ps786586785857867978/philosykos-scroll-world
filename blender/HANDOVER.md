@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md` in the main folder first. It holds the owner's rules and the table of the five stops.
 
-This branch is work in progress. Nothing here is on the live site, and nothing goes to `main` without the owner's clear yes.
+The animation is finished and its files are in `public/grove/` on this branch. Nothing here is on the live site, and nothing goes to `main` without the owner's clear yes.
 
 ## Where it stands
 
@@ -11,11 +11,13 @@ This branch is work in progress. Nothing here is on the live site, and nothing g
 | Grove, trees, grass, stone, bottle, coconut, open fig | Built |
 | Camera path, ripening fig, rolling coconut | Built |
 | Stills of all five stops | Shown to the owner, see `pictures/` |
-| Final film, wide (1600 x 900) | Not finished. 157 of 567 frames had been rendered, but they were too large to save here (13 GB), so rendering starts again |
-| Final film, tall (720 x 900) | Not started. Check the framing of the fig, alley and bottle first |
-| New files for the website | Not made |
+| Final film, wide (1600 x 900) | Finished, four parts, 70.5 MB |
+| Final film, tall (720 x 900) | Finished, four parts, 32.3 MB |
+| Ten stills and `frames.js` | Made, same names and format as before |
 
-**There is no single `.blend` file of the walk.** `scan/world.py` builds the scene from scripts each time, and moves the camera, fig and coconut frame by frame. There are no keyframes. The owner expected an ordinary Blender animation, so agree with them how to go on before any long render: keep these scripts, or first save one `.blend` with keyframes.
+**There is no single `.blend` file of the walk.** `scan/world.py` builds the scene from scripts each time, and moves the camera, fig and coconut frame by frame. There are no keyframes. The owner approved the timing on a rough clip of the whole walk, and the full render after it.
+
+**The lossless copies are not saved here.** They live in `scan/master2/` (about 1.4 GB, ignored by git) and are lost with the machine that rendered them. Any other size or compression needs a new render: roughly 10 hours for the wide film and 5 for the tall one on 4 cores.
 
 ## What the owner has decided
 
@@ -90,27 +92,38 @@ A sixth fault was in the tall film only: the fig opened on the wide picture's ti
 
 ## Changed in the scene since the stills in `pictures/`
 
-Checked in small test frames only, not yet in the finished film.
+All of these are in the finished film.
 
 - The long branch at the top left of the hill is gone, at the owner's request. It was nearly six metres long.
 - The branch beside the fig no longer looks like a knot at frames 44 to 54. The camera looks straight along its far part, so its bends piled up. `first.py` now keeps that part calmer.
 - Two round leaves by the trunk, around frames 66 to 98, looked like unripe figs. `lone_leaf` in `props.py` hides them.
 
-## Still to check
+## Export
 
-- Steadiness near the fig and the stone while they move.
-- The tall version with the current method.
-- Every part in motion before it is shown: flicker, jumps, blank frames.
+`scan/assemble.py leg w|n part 26` for each of the eight parts, then `scan/assemble.py index` for the stills and `frames.js`. Copy `scan/release/grove/` over `public/grove/` and keep `CREDITS.md`.
 
-## Next steps
+Two parts meet in the same picture at each stop, so that one picture gets extra data in both files. Do not give extra data to the whole group of six around it: the player unpacks the group in one go, and paused for about a tenth of a second at every stop when that was tried.
 
-1. Agree with the owner how to go on (scripts, or one `.blend` first).
-2. Render the first part, check it in motion, show it.
-3. Render the rest, then the tall version.
-4. Encode. The site now has about 89 MB of wide video; aim for 70 MB or less.
-5. Make new stills and `frames.js`, test scrolling both ways with the unchanged site code, then ask before publishing.
+## Tests
 
-Rendered frames take 58 to 75 MB each. Delete a part's frames only after that part has been checked, and keep the last 20 for the next part.
+Run on the finished files with the site's own code unchanged:
+
+| Test | Result |
+| --- | --- |
+| `media.py`, `approach.py` | Pass |
+| `sweep.cjs`, wide and `PHONE=1` | Pass |
+| `landings.cjs`, wide and `PHONE=1` | Pass with a longer time limit, see below |
+| `walk.cjs`, all five modes | Pass with a longer time limit, see below |
+| `pace.py` | Fails |
+
+The 12 second limit in `landings.cjs` and `walk.cjs` is too short for the jump between the bottle and the first tree on a machine without a graphics card. The old films stop there too. The tests in the repository are unchanged; they were run from copies with a longer limit.
+
+`pace.py` asks for one constant speed, as the old film had (9% variation). The new camera, on the timing the owner approved, varies by 68%: slow at the stops, fastest where it turns to the final tree (frames 600 to 625, up to 43 pixels a frame wide and 58 tall). To even it out, spread that turn over more frames in `KEYS` in `walk.py` and render the end of part 3 and the start of part 4 again.
+
+## For whoever finishes the site
+
+- `public/grove/CREDITS.md` still lists the models of the old film. The new one uses only what is under Credits below.
+- `README.md` still gives the old sizes, 89 MB wide and 36 MB tall. They are now 70.5 and 32.3 MB.
 
 ## Known mismatches with the site's text
 
