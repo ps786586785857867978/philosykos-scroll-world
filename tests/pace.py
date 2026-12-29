@@ -2,6 +2,7 @@
 from pathlib import Path
 import cv2 as cv
 import numpy as np
+import argparse
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'production'))
 from samples import STOPS,timeline
@@ -37,6 +38,10 @@ def speeds(suffix):
         previous = current
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--constant-speed', action='store_true',
+                    help='also enforce the older Metal render’s global speed limits')
+args = parser.parse_args()
 for suffix, name in [('', 'Desktop'), ('-p', 'Portrait')]:
     travel = np.array(list(speeds(suffix)))
     assert travel.size == 899
@@ -45,6 +50,14 @@ for suffix, name in [('', 'Desktop'), ('-p', 'Portrait')]:
     variation = pace.std() / pace.mean()
     print(name, 'variation', f'{variation:.1%}', 'maximum step', round(travel.max(), 2),
           'at frame', travel.argmax(), 'ending mean', round(travel[-25:].mean(), 2), flush=True)
-    assert variation < .25, 'check the hill, orchard and approach for a change in pace'
-    assert travel.max() < 3 * np.median(pace), 'check the largest step for a jump'
+    if args.constant_speed:
+        assert variation < .25, 'check the hill, orchard and approach for a change in pace'
+        assert travel.max() < 3 * np.median(pace), 'check the largest step for a jump'
+    # A sustained pan in the final Blender film is much faster than the
+    # bottle close-up. Detect isolated jumps relative to the surrounding
+    # 11 frames, allowing half a pixel of optical-flow noise at rest.
+    local = np.array([np.median(travel[max(0,i-5):i+6]) for i in range(len(travel))])
+    spike = np.argmax(travel - 2*local)
+    assert np.all(travel < 2*local + .5), f'isolated motion spike at {spike}'
+    assert np.all(pace > 0), 'frozen section before the bottle'
     assert travel[-25:].mean() < .25 * pace.mean(), 'check the final camera settle'
