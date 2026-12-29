@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md` in the main folder first. It holds the owner's rules and the table of the five stops.
 
-The animation is finished and live: on 29 December 2026 the owner approved putting the films, stills and `frames.js` on `main` (commit `b83fe61`). This `blender/` folder is only on this branch. Nothing more goes to `main` without the owner's clear yes.
+The animation is finished and live: on 29 December 2026 the owner approved putting the films, stills and `frames.js` on `main` (commit `b83fe61`). This `blender/` folder is only on this branch. This branch holds a newer phone part 1, where the fig opens while it is still on a phone's screen (`1-p.mp4`, `1-p.webp` and `frames.js`, commit `bb16ecb`). The owner has seen the clip and chose not to publish it yet. The three files belong together. Nothing more goes to `main` without the owner's clear yes.
 
 ## Where it stands
 
