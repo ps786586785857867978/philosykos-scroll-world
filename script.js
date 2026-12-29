@@ -183,6 +183,40 @@ function groveRoute(aspect, profiles, last=899) {
     if(c?.progressive && !c.failed) c.decode(n-n%6);
   }
 
+  // When the user has stopped on an unloaded frame, give its original
+  // keyframe group priority over the intervening download. A normal
+  // decode, a continuous scroll or a chapter animation keeps its easing.
+  let seekTimer=0, seekTarget=null;
+  function cancelSeek() {
+    clearTimeout(seekTimer);
+    if (seekTarget!==null) clips[legAt(seekTarget)]?.cancelPriority();
+    seekTarget=null;
+  }
+  function seekOnPause() {
+    if (flight || seekTarget===frame) return;
+    const target=seekTarget=frame;
+    seekTimer=setTimeout(async ()=>{
+      if (flight || target!==frame || painted===frame) return;
+      const dest=legAt(frame), clip=clips[dest];
+      if (!clip || clip.failed) return;
+      const n=indexAt(frame)-base[dest];
+      // Draw any arriving intermediate poses while the range is in
+      // flight. Ignore stale results after reversing or changing layout.
+      const available=await clip.prioritize(n);
+      if (flight || frame!==target || seekTarget!==target || painted===frame || clip.closed) return;
+      if (available || (clip.video && clip.ranges && clip.video.readyState<2)) {
+        waiting=frame;
+        settle();
+        queue();
+      } else if (clip.ranges===undefined || (clip.progressive && !available)) {
+        // The destination may be close to the head of the new stream
+        // while the player is still waiting on an earlier file.
+        seekTarget=null;
+        seekOnPause();
+      }
+    },140);
+  }
+
   let loadNotice=0;
   function buffering(pause) {
     if (!pause) {
@@ -232,12 +266,17 @@ function groveRoute(aspect, profiles, last=899) {
     }
     travelHeight=height;
     frame=guidedFrame ?? frameAt();
+    if (seekTarget!==null && (flight || frame!==seekTarget || painted===frame)) cancelSeek();
     if (stillMode()) { poster(nearest(frame));return; }
 
     const dest=legAt(frame);
     load(dest);
-    if(frame-stops[dest]>32) load(dest+1);
-    if(frame-stops[dest]<80) load(dest-1);
+    // Let the active movie use the available bandwidth first. On a
+    // fast link it can still finish early and warm the next chapter.
+    const activeClip=clips[dest];
+    const loaded=activeClip.bytes && activeClip.received===activeClip.bytes.length;
+    if ((loaded && frame-stops[dest]>32) || stops[dest+1]-frame<=24) load(dest+1);
+    if (frame-stops[dest]<80 && (loaded || frame-stops[dest]<=18)) load(dest-1);
     // At rest prepare the first group in each possible direction, including
     // on a cold entry via a chapter URL. Don't put a decoder start on click.
     const stop=stops.indexOf(frame);
@@ -305,20 +344,24 @@ function groveRoute(aspect, profiles, last=899) {
       indexAt(route.pose(2*route.distance(waiting)-route.distance(painted))) : index;
     const skip=Math.abs(ahead-index)>6;
     const image=clip.sample(index-base[leg],flight || skip ? 0 : direction);
-    if (!image) {buffering(true);return;}
+    if (!image) {
+      if (!flight && (clip.waitUntil>clip.received || (clip.video && clip.ranges))) seekOnPause();
+      buffering(true);
+      return;
+    }
     if(skip) prepare(ahead);
     buffering(false);
     show(image,waiting);
     waiting=null;
     if (painted!==frame) queue();
-    else settle();
+    else {settle();cancelSeek();}
     // Warm the next six samples before crossing a file boundary. Keep the
     // outgoing group for a short reversal, then free its decoded surfaces.
     clips.forEach((c,j)=>{
       if(j===leg || !c.progressive || c.failed || c.busy) return;
       const gap=Math.max(stops[j]-painted,painted-stops[j+1]);
       if(gap>24 && c.cache.size) c.releaseFrames();
-      if(!flight && gap<=18 && j===leg+direction) {
+      if(gap<=18 && j===leg+direction) {
         const n=direction>0?0:base[j+1]-base[j]-1;
         c.decode(n-n%6);
       }
@@ -326,6 +369,7 @@ function groveRoute(aspect, profiles, last=899) {
   }
 
   function reset() {
+    cancelSeek();
     clearTimeout(detailTimer);
     route=makeRoute();
     for (const clip of clips) clip?.close();
@@ -388,6 +432,7 @@ function groveRoute(aspect, profiles, last=899) {
     if(f===target) return go(i);
     cancelFlight();
     const course=route;
+    cancelSeek();
     const start=course.distance(f), delta=course.distance(target)-start;
     // All four adjacent walks use the same pace, regardless of the control.
     // Only long shortcuts accelerate, continuously instead of in speed tiers.

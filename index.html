@@ -7,10 +7,12 @@
   <meta name="description" content="Follow a fig from green fruit to the scent of sun-warmed wood in this interactive study of Diptyque Philosykos.">
   <title>Philosykos — A walk through the fig grove</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="public/type/cormorant.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="public/grove/1.webp" as="image" media="(aspect-ratio > 1/1)">
-  <link rel="preload" href="public/grove/1-p.webp" as="image" media="(aspect-ratio <= 1/1)">
+  <link rel="preload" href="public/grove/1.webp" as="image" fetchpriority="high" media="(aspect-ratio > 1/1)">
+  <link rel="preload" href="public/grove/1-p.webp" as="image" fetchpriority="high" media="(aspect-ratio <= 1/1)">
   <link rel="stylesheet" href="styles.css">
+  <link rel="preload" href="public/type/cormorant.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="public/type/dm-medium.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="public/type/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
   <script defer src="public/grove/frames.js"></script>
   <script defer src="public/grove/motion.js"></script>
   <script defer src="player.js"></script>
