@@ -11,6 +11,20 @@ This independent student project explores the scent of a whole fig tree through 
 | ![A green fig](public/grove/1.webp) | ![Valley](public/grove/2.webp) | ![Orchard path](public/grove/3.webp) | ![Sunlit trunk](public/grove/4.webp) | ![Bottle on the stone](public/grove/5.webp) |
 | Frame 0 | 218 | 391 | 632 | 899 |
 
+## From Magnific to Blender
+
+**I made the original version in Magnific.** I created a painted journey through the fig grove, stitched the scenes together in the Magnific editor and connected the 1920 × 1080 export to the scroll position. In early tests, the camera barely moved or the view jumped at the join. I revised the descent along the trunk and timed the coconut’s roll to lead into the bottle reveal.
+
+[Original Magnific video from the first commit](https://github.com/ps786586785857867978/philosykos-scroll-world/blob/ae2af20160f8363c5bdc0d7fb6f72d634ce14545/public/media/philosykos-journey.mp4) · [Original transition workflow](https://github.com/ps786586785857867978/philosykos-scroll-world/blob/2e5d6ad6791fc9a4e948832d6b7728ef219a9495/docs/creative-brief.md#generation-and-transition-note) · [Magnific MCP research](https://github.com/ps786586785857867978/philosykos-scroll-world/blob/2e5d6ad6791fc9a4e948832d6b7728ef219a9495/docs/creative-brief.md#magnific-mcp-notes)
+
+**For the live version, I rebuilt the grove in Blender.** Keeping the trees, path and bottle in one 3D scene gave me control over how the camera moves between them.
+
+- **One continuous camera path** keeps the trees and horizon aligned under the same evening light. Each clip ends on the same rendered frame that starts the next, so the view lines up when scrolling in either direction.
+- **More precise animation** lets the fig ripen and split on the branch. The coconut’s shadow follows it across the stone without dragging the stone’s texture along with it.
+- **Separate landscape and portrait renders** let the player follow the opening fig on narrow screens and widen the view for the bottle reveal.
+
+The [transition study](docs/transitions.md) shows the first move through the canopy and compares all three joins in both orientations.
+
 ## Experience the walk
 
 Scroll or swipe in either direction. Choose a chapter name, numbered marker, arrow or walking cue to move between stops. All four neighbouring walks share a pace. Longer shortcuts and replay pick up speed. Touch, scroll or press a key to take control again.
@@ -45,12 +59,12 @@ These sizes cover a complete walk. When a scroll outruns the stream, the player 
 ## Process and sources
 
 - [Creative brief, scene plan and reference study](docs/creative-brief.md)
-- [First transition, six annotated join measurements and Magnific MCP workflow](docs/transitions.md)
+- [Blender transition checks and a reusable Magnific MCP workflow](docs/transitions.md)
 - [Blender source, encoding and playback](production/README.md)
 - [Image, model and type credits](public/grove/CREDITS.md)
-- [Original painted Magnific prototype](https://github.com/ps786586785857867978/philosykos-scroll-world/tree/ba12d1d)
+- [Original Magnific site and source code](https://github.com/ps786586785857867978/philosykos-scroll-world/tree/ba12d1d5d59e2b86d986218ce62e438271188e96)
 
-The [Scroll World reference](https://github.com/oso95/scroll-world) informed the matched frames and scrubbing approach. The finished films use a continuous Blender camera. The earlier Magnific export remains available in the repository history.
+The [Scroll World reference](https://github.com/oso95/scroll-world) informed the matched frames and scrubbing approach.
 
 ## Reproduce the checks
 
