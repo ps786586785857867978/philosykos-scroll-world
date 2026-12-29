@@ -69,7 +69,7 @@ _go = np.array([pose(q)[0] for q in range(0, 61)]); _go = np.r_[0, np.cumsum(np.
 def gone(f): return float(np.interp(f, range(0, 61), _go / _go[GONE[a.tall]]))      # how far the camera has set off: 0 at rest, 1 as it goes past the fig
 def smooth(x): x = float(np.clip(x, 0, 1)); return x * x * (3 - 2 * x)
 def age_at(f): return smooth((gone(f) - .06) / .62)      # nothing happens before the camera leaves; then it colours
-def split_at(f): return .40 * smooth((gone(f) - .48) / .50)      # and once ripe it opens, while the camera goes by
+def split_at(f): return SPLIT[a.tall] * smooth((gone(f) - .48) / .50)      # and once ripe it opens, while the camera goes by
 
 COCO = None
 def still_life():

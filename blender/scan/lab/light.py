@@ -16,11 +16,11 @@ def calm(c):      # a single ray far brighter than every ray beside it is a stra
     if not CALM: return c
     l = c.max(2); lim = cv2.dilate(l, RING) * 1.1 + .004; return np.ascontiguousarray((c * np.minimum(1, lim / np.maximum(l, 1e-6))[..., None]).astype(np.float32))
 CALM = True
-from walk import STONE, BASE, TOP, GONE
+from walk import STONE, BASE, TOP, GONE, SPLIT
 from moving import coconut      # where the coconut is, and how it is turned, at any frame
 def ball(c, r, win, M=None): b = Ball(); b.c[:] = [float(q) for q in c]; b.r, b.win, b.move = r, win, int(M is not None); b.M[:] = [float(q) for q in (M[:3].ravel() if M is not None else np.eye(4)[:3].ravel())]; return b
 _g = np.array([pose(q)[0] for q in range(0, 61)]); _g = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_g, axis=0), axis=1))]      # the fig's own clock, the same as in props.py
-def fig_age(f, tall): sm = lambda x: (lambda x: x * x * (3 - 2 * x))(min(1., max(0., x))); g = float(np.interp(f, range(0, 61), _g / _g[GONE[tall]])); return sm((g - .06) / .62), .40 * sm((g - .48) / .50)
+def fig_age(f, tall): sm = lambda x: (lambda x: x * x * (3 - 2 * x))(min(1., max(0., x))); g = float(np.interp(f, range(0, 61), _g / _g[GONE[tall]])); return sm((g - .06) / .62), SPLIT[tall] * sm((g - .48) / .50)
 def like(k, f, tall): a, b = fig_age(k, tall), fig_age(f, tall); return abs(a[0] - b[0]) < .025 and abs(a[1] - b[1]) < .002
 def places(k, f, tall):      # what changes by itself, as seen in frame k, for a picture at moment f
     if f < 70: return [ball((1.423, -12.859, 1.222), .085, 99. if abs(k - f) <= 1.01 or like(k, f, tall) else -1.)]      # the fig: only moments when it looked the same
