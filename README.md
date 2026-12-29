@@ -32,13 +32,15 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 1. [script.js](script.js) uses [motion.js](public/grove/motion.js) to map scroll distance to positions 0–899. The player gives more scroll distance to frames with more visible movement, especially on the turn toward the old tree. Manual scrolling and chapter navigation follow the same curve in both directions.
 2. [frames.js](public/grove/frames.js) lists 900 whole positions and 360 additional samples near the stops. Each pair of adjacent MP4s shares an endpoint. The player displays it once and keeps the text, framing and progress indicator in sync with the picture.
 3. [player.js](player.js) streams the current file, decodes nearby groups of six samples with WebCodecs and retains the last picture while the next is loading. Native HTML video handles browsers without WebCodecs. At 30 encoded samples per second, the native seek time is the local sample index divided by 30, with a small offset into the frame.
-4. The page preloads the opening poster, loads neighbouring clips as needed and chooses media by orientation. Reduced motion uses five stills with the same controls and no video requests. If a clip fails or a download stalls, the story can still reach the ending.
+4. The page prioritises the opening poster and small WOFF2 fonts. It requests the current orientation and delays neighbouring clips until the active clip arrives or the visitor approaches a boundary. Reduced motion uses five stills with the same controls and no video requests. If a clip fails or a download stalls, the story can still reach the ending.
 5. When movement stops, the canvas holds one frame. A light sharpening filter compensates for browser scaling at any stop, including pauses between chapters. The original depth of field remains visible in the background.
 
 | Delivery | Resolution | Four silent H.264 files | Fallback |
 | --- | --- | ---: | --- |
 | Landscape | 1600 × 900 | 70.5 MB | Five WebP stills |
 | Portrait and square | 720 × 900 | 32.3 MB | Five WebP stills |
+
+These sizes cover a complete walk. When a scroll outruns the stream, the player can [request just the group of frames at the destination](production/README.md#loading-on-a-slow-connection) from the original MP4. A slow connection can still pause continuous travel while the next frames arrive.
 
 ## Process and sources
 
@@ -74,6 +76,9 @@ PHONE=1 node tests/sweep.cjs
 node tests/landings.cjs
 PHONE=1 node tests/landings.cjs
 node tests/holds.cjs
+node tests/loading.cjs
 ```
 
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
+
+The loading test suspends each normal download after its first six samples. It checks the byte ranges and the frame timestamps that reach the canvas when the visitor scrolls across the remaining footage in both directions.

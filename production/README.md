@@ -23,6 +23,14 @@ Each orientation has 1,263 encoded samples. Removing three shared endpoints leav
 
 For any replacement film, regenerate the five posters for its orientation and the MP4 packet index together. The byte offsets and codec description in [frames.js](../public/grove/frames.js) belong to these exact files. FFprobe verifies the offsets, sizes and keyframes in [the continuity test](../tests/continuity.py).
 
+## Loading on a slow connection
+
+The opening still and local WOFF2 fonts take priority. The three Latin font subsets total about 53 kB. They retain the original letter outlines, spacing and layout features for the site copy. The original TTF files remain as fallbacks. The first wide clip is 15.54 MB, and the first portrait clip is 7.64 MB. A browser without WebCodecs can seek the MP4 directly on a server that supports byte ranges. Whole-file servers use a local blob.
+
+With WebCodecs, the current film streams in order. If the visitor stops scrolling for 140 ms while waiting on missing data, [the player](../player.js) can ask for the exact group containing the target. It reads the start and end offsets from the packet index, checks the HTTP 206 response and inserts the bytes into the same buffer used by the normal decoder. Changing direction cancels an obsolete request. If the server ignores ranges, the regular stream still works.
+
+This trades a small amount of repeat traffic for shorter waits during a jump. Continuous playback still depends on bandwidth. The films, keyframes, colour, resolution and timeline are unchanged.
+
 ## Motion and framing
 
 The opening crop follows the ripening fruit and returns to the centre of the trail. The phone framing opens up again at the end so the stone, coconut, bottle and fig can share the screen. Both adjustments are functions of the painted frame, including when scrolling backward.
