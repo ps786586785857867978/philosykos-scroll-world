@@ -13,7 +13,7 @@ This independent student project explores the scent of a whole fig tree through 
 
 ## Experience the walk
 
-Scroll or swipe in either direction. A chapter name or numbered marker takes you to a stop. The lower arrows and the walking cue move more slowly. Touch, scroll or press a key to take control again.
+Scroll or swipe in either direction. Choose a chapter name, numbered marker, arrow or walking cue to move between stops. All four neighbouring walks share a pace. Longer shortcuts and replay pick up speed. Touch, scroll or press a key to take control again.
 
 Left and right arrows move between stops. Home and End go to the first tree and the bottle. **Scent notes** links each note to a view. Escape closes either dialog. At the end, **Discover the fragrance** opens the official product page and **Walk again** retraces the route.
 
@@ -29,10 +29,11 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 
 ## How scrolling drives the film
 
-1. [script.js](script.js) maps the distance down the document to a position from 0 to 899. A damped response softens wheel movement. Guided navigation gives the opening split and the sharp turn toward the old tree a little more time.
+1. [script.js](script.js) uses [motion.js](public/grove/motion.js) to map scroll distance to positions 0–899. The player gives more scroll distance to frames with more visible movement, especially on the turn toward the old tree. Manual scrolling and chapter navigation follow the same curve in both directions.
 2. [frames.js](public/grove/frames.js) lists 900 whole positions and 360 additional samples near the stops. Each pair of adjacent MP4s shares an endpoint. The player displays it once and keeps the text, framing and progress indicator in sync with the picture.
 3. [player.js](player.js) streams the current file, decodes nearby groups of six samples with WebCodecs and retains the last picture while the next is loading. Native HTML video handles browsers without WebCodecs. At 30 encoded samples per second, the native seek time is the local sample index divided by 30, with a small offset into the frame.
 4. The page preloads the opening poster, loads neighbouring clips as needed and chooses media by orientation. Reduced motion uses five stills with the same controls and no video requests. If a clip fails or a download stalls, the story can still reach the ending.
+5. When movement stops, the canvas holds one frame. A light sharpening filter compensates for browser scaling at any stop, including pauses between chapters. The original depth of field remains visible in the background.
 
 | Delivery | Resolution | Four silent H.264 files | Fallback |
 | --- | --- | ---: | --- |
@@ -51,16 +52,17 @@ The [Scroll World reference](https://github.com/oso95/scroll-world) informed the
 
 ## Reproduce the checks
 
-Run these from the repository root. The media checks use FFmpeg, ffprobe and Python 3. The last three Python commands also need NumPy and OpenCV.
+Run these from the repository root with FFmpeg, ffprobe, Python 3, NumPy and OpenCV installed.
 
 ```sh
 python3 tests/continuity.py
 python3 tests/media.py
 python3 tests/approach.py
 python3 tests/pace.py
+python3 tests/retiming.py
 ```
 
-The Blender camera accelerates around the old tree and settles on the label. The pace test reports variation and checks for isolated jumps against nearby frames. The original uniform-speed limits are available with `python3 tests/pace.py --constant-speed`. The current render exceeds those limits. The [production guide](production/README.md) explains the difference.
+`pace.py` checks the source films for isolated jumps. Its optional `--constant-speed` diagnostic reports the original camera acceleration and exceeds the old uniform-speed limits. `retiming.py` measures movement over equal scroll intervals with the [playback timing](production/README.md#motion-and-framing) applied, across six screen shapes.
 
 For browser checks, use Node.js, Playwright and Google Chrome with the local server running. Install Playwright if needed with `npm install --no-save --no-package-lock playwright`. Set `SITE_URL` to test a different server.
 
@@ -71,6 +73,7 @@ node tests/sweep.cjs
 PHONE=1 node tests/sweep.cjs
 node tests/landings.cjs
 PHONE=1 node tests/landings.cjs
+node tests/holds.cjs
 ```
 
-The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure easing and single-frame reversals.
+The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.

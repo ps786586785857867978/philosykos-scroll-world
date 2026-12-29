@@ -6,7 +6,7 @@ The [Blender source at the film export](https://github.com/ps786586785857867978/
 
 The camera follows the same landscape all the way through. In the linked Blender source, `scan/world.py` builds the scene for each render. `scan/walk.py` sets the camera path, `scan/first.py` supplies the first tree and `scan/props.py` controls the ripening fruit, final tree, stone, perfume and rolling coconut. There is no single animated project file. The lossless intermediate renders were kept outside Git.
 
-The rendering process combines neighbouring samples in camera space for lighting, then applies lens blur and colour. The first stretch needs a fresh light sample when nearby leaves cross the lens. During the roll, the coconut and contact shadow need light from the current frame to keep the stone still. The website makes no changes to the pixels in these films.
+The rendering process combines neighbouring samples in camera space for lighting, then applies lens blur and colour. The first stretch needs a fresh light sample when nearby leaves cross the lens. During the roll, the coconut and contact shadow need light from the current frame to keep the stone still. The original films remain untouched.
 
 ## Delivery
 
@@ -29,8 +29,12 @@ The opening crop follows the ripening fruit and returns to the centre of the tra
 
 The fastest turn is just before position 632. Across 25-position windows in the first 800 steps, measured optical-flow variation was 67.8% wide and 84.1% portrait. The former 25% threshold described the earlier constant-speed camera. The current [pace check](../tests/pace.py) still reports that measurement and keeps the original limits behind `--constant-speed`. Its standard checks compare each displacement with the surrounding 11 positions and verify the final slowdown.
 
-Guided travel allocates more time to positions 24–60 and 568–650. This preserves the source and keeps all 900 master positions individually reachable by hand. The film itself still turns quickly during a fast manual scroll.
+Run `python3 production/timing.py` with NumPy and OpenCV after replacing the films. It measures how far visible features move between successive whole frames, accounts for the crop, smooths the measurements over 21 positions and reserves time for the opening fig and rolling coconut. It writes four distance profiles to [motion.js](../public/grove/motion.js). The player interpolates the profiles for the viewport and uses the same mapping for scroll, chapter travel and reversal. Every whole position remains reachable.
+
+The [timing check](../tests/retiming.py) estimates speed variation as the standard deviation of motion divided by its mean across 32 equal scroll intervals. Through frame 800, the estimate fell from 67.0% to 15.3% at 16∶10 and from 84.2% to 15.3% at a tall phone aspect ratio of 0.46. Including the deliberate slowdown at the bottle, the figures were 25.5% and 28.4% respectively. These measurements describe the movement in the pictures. Browser tests separately check rendering delays.
+
+At rest, the canvas keeps the exact frame and applies a small sharpening filter to the image alone. A wider kernel covers high-density displays. The filter leaves the background focus of the Blender render intact. The [hold test](../tests/holds.cjs) compares the displayed frame with the same frame without sharpening.
 
 ## Earlier versions
 
-The [previous Metal pipeline](legacy-metal.md) and its [asset credits](legacy-credits.md) document an earlier render. The scripts in this directory belong to that production. Running them would produce a different landscape. The current [credits](../public/grove/CREDITS.md) list the sources used in the delivered films.
+The [previous Metal pipeline](legacy-metal.md) and its [asset credits](legacy-credits.md) document an earlier render. The Metal rendering scripts produce a different landscape. The current [credits](../public/grove/CREDITS.md) list the sources used in the delivered films.
