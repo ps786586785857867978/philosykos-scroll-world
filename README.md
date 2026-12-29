@@ -27,7 +27,7 @@ The [transition study](docs/transitions.md) shows the first move through the can
 
 ## Experience the walk
 
-Scroll or swipe in either direction. Choose a chapter name, numbered marker, arrow or walking cue to move between stops. All four neighbouring walks share a pace. Longer shortcuts and replay pick up speed. Touch, scroll or press a key to take control again.
+Scroll or swipe in either direction. Choose a chapter name, numbered marker, arrow or walking cue to move between stops. The four walks share a cruising speed, with gentle starts and stops. The camera gives the fig time to ripen and open before moving past the tree. Longer shortcuts and replay pick up speed. Touch, scroll or press a key to take control again.
 
 Left and right arrows move between stops. Home and End go to the first tree and the bottle. **Scent notes** links each note to a view. Escape closes either dialog. At the end, **Discover the fragrance** opens the official product page and **Walk again** retraces the route.
 
@@ -56,7 +56,7 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 1. [script.js](script.js) uses [motion.js](public/grove/motion.js) to map scroll distance to positions 0–899. The player gives more scroll distance to frames with more visible movement, especially on the turn toward the old tree. Manual scrolling and chapter navigation follow the same curve in both directions.
 2. [frames.js](public/grove/frames.js) lists 900 whole positions and 360 additional samples near the stops. Each pair of adjacent MP4s shares an endpoint. The player displays it once and keeps the text, framing and progress indicator in sync with the picture.
 3. [player.js](player.js) streams the current file, decodes nearby groups of six samples with WebCodecs and retains the last picture while the next is loading. Native HTML video handles browsers without WebCodecs. At 30 encoded samples per second, the native seek time is the local sample index divided by 30, with a small offset into the frame.
-4. The page prioritises the opening poster and small WOFF2 fonts. It requests the current orientation and delays neighbouring clips until the active clip arrives or the visitor approaches a boundary. Reduced motion uses five stills with the same controls and no video requests. If a clip fails or a download stalls, the story can still reach the ending.
+4. The opening poster and small WOFF2 fonts load first. The player starts preparing neighbouring clips early, as soon as the current clip has enough frames buffered. On slower connections it can prepare a lighter copy in the direction of travel. Reduced motion uses five stills with the same controls and no video requests. If a clip fails or a download stalls, the story can still reach the ending.
 5. When movement stops, the canvas holds one frame. A light sharpening filter compensates for browser scaling at any stop, including pauses between chapters. The original depth of field remains visible in the background.
 
 | Delivery | Resolution | Four silent H.264 files | Fallback |
@@ -112,4 +112,4 @@ node tests/loading.cjs
 
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
 
-The preview check compares every lighter frame with its original and verifies their timestamps. The loading test suspends the full-size downloads after their first six samples. It checks that the player restores the original picture at each pause in both directions.
+The preview check compares every lighter frame with its original and verifies their timestamps. The loading test suspends the full-size downloads after their first six samples. It checks that the player restores the original picture at each pause in both directions. It then gives the first film a larger buffer and checks that the next film starts loading early.
