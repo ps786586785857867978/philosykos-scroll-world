@@ -1,56 +1,51 @@
-# Creative brief — The whole fig tree
+# The whole fig tree
 
-**Project:** A scroll world for Diptyque Philosykos Eau de Parfum<br>
-**Audience:** Fragrance-curious visitors and people drawn to Mediterranean summer landscapes<br>
-**Purpose:** Show how the leaves, fruit and bark of a fig tree contribute to the fragrance.<br>
-**Core message:** Philosykos holds the green freshness of fig leaves, the milky character of the fruit and the woody strength of the tree in one scent.
+## Subject and audience
 
-## Current story map
+How can someone smell a perfume through a screen? For a visitor curious about fragrance, the first clue is a familiar fruit. At rest it is green. The slightest movement starts to ripen it. By the time the bottle comes into view, the visitor has also passed beneath leaves and stood in front of sun-warmed bark. The idea is that Philosykos holds the scent of the whole tree.
 
-| Stop | Frame | View |
+This is an independent student interpretation of [Diptyque’s Philosykos Eau de Parfum](https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1). The grove evokes a summer in Greece. Its geography is imagined. The notes panel names fig leaf, fig fruit and white cedar. The rolling coconut is a visual association with creaminess.
+
+## Four scenes, three transitions
+
+The numbers refer to the 900 positions on the scroll timeline. The boundaries below describe the action. The MP4 splits fall on shared camera positions inside that action.
+
+| Beat | Positions | What changes |
 | --- | ---: | --- |
-| First tree | 0 | A ripe fig hangs at the edge of the canopy. A smaller fig sits farther back among the leaves. |
-| The hill | 218 | A view across the valley introduces the scent of green leaves. |
-| Orchard | 391 | The path enters the rows of trees. The text describes milky sap. |
-| Old tree | 632 | The old trunk in the clearing brings the woody note into focus. |
-| Bottle | 899 | A coconut rolls in from behind a small rock and comes to rest beside the perfume and figs. |
+| 1 · First tree | 0–55 | A single green fig ripens and splits as the visitor sets off. |
+| Transition 1 | 56–177 | The camera slips under the branch. A gap in the foliage opens onto the hillside. |
+| 2 · Hill | 178–250 | Long shadows reveal rows of trees stretching down the slope. The air smells of leaves. |
+| Transition 2 | 251–354 | Follow the central path downhill until the trees rise on both sides. |
+| 3 · Orchard | 355–497 | Pass through the shaded avenue. The fruit returns in a line about milky sweetness. |
+| Transition 3 | 498–631 | The rows open out. Follow the curve across the grass to the old trunk. |
+| 4 · Old tree and bottle | 632–899 | Descend along the bark toward the stone. The coconut rolls beside the glass. The product link and replay control appear. |
 
-## Creative and technical approach
+The five navigation stops are the first tree, hill, orchard, old tree and bottle. The fourth scene has two stops so visitors can linger on the wood or go straight to the perfume. The video always remains in the same grove.
 
-A low evening sun, warm stone, olive foliage and violet fruit carry the visitor from a meadow to a still life. Cream Cormorant Garamond headings sit over the scenery. Small DM Sans labels identify controls. The visitor can pause on any frame. The final product link stays with the bottle. Coconut is a visual cue and is not included in the list of fragrance notes.
+## Art direction
 
-The five Blender locations share one new, permanently planted hillside. The camera starts under a broad canopy, climbs above the tall grass and crests the hill. It descends between two rows of fig trees, emerges into a clearing and follows the old tree down to the perfume. The trail curves around an outcrop at the roots. A gradual focus change isolates the bottle and the fruit as the coconut arrives. The desktop and portrait edits share one timeline. See the [production guide](../production/README.md).
+One low sun lights the grove from the left. The colour moves from green leaves and olive shadow through ochre grass and small orange flowers to bark, pale stone, violet fruit and clear glass. The camera travels at walking height, opens onto the valley and draws close to the label. The stillness of the grass gives the moving fruit and coconut more weight.
 
-Native scrolling controls the camera in both directions. The web player holds the last decoded frame during a seek. Chapter links travel along the path and manual input immediately takes over. A reduced-motion preference switches the walk to five stills.
-
-## Earlier assignment research
-
-The following study and catalog notes come from the original painted prototype. The continuous Blender production supersedes the original media plan.
+Cormorant Garamond sets the title and italic sensory lines. DM Sans carries the controls. Warm ivory text sits directly over the film. Captions fade out during the longer stretches of travel. All words and controls are HTML, including the final link.
 
 ## Reference study
 
-Reviewed 5 October 2026. These references informed pacing, scene continuity and the balance between imagery and concise copy in the original painted prototype.
+[Scroll World by oso95](https://github.com/oso95/scroll-world/tree/main) explains how to work back from two adjacent frames to a connecting shot. Its [scrub engine](https://github.com/oso95/scroll-world/blob/main/skills/scroll-world/references/scrub-engine.js) keeps a poster visible during loading and coalesces seeks. Here, a single 3D camera supplies the connecting moves. The browser decodes nearby groups of six samples, retains the last picture while waiting and drives the copy from what it has drawn.
 
-### Required reference: Scroll World skill
+| Interactive story | Observation | Decision for this walk |
+| --- | --- | --- |
+| [The Deep Sea · Neal Agarwal](https://neal.fun/deep-sea/) | Depth and occasional labels give the reader a sense of scale. | Keep one progress line with five named landmarks on desktop and numbered stops on phones. |
+| [If the Moon Were Only 1 Pixel · Josh Worth](https://www.joshworth.com/dev/pixelspace/pixelspace_solarsystem.html) | The distance between objects is part of the story. | Leave time without text between the hill, the avenue and the old tree. |
+| [The historical cost of light · The Pudding](https://pudding.cool/2020/12/lighting-cost/) | The first gesture operates a light switch. A shortcut lets the reader skip a long interval. | Make the first scroll change the fig. Let visitors choose a destination as well as scroll. |
+| [The Big [Censored] Theory · The Pudding](https://pudding.cool/2022/08/censorship/) | The piece provides static alternatives to interactive visuals. | Preserve every stop, its caption, navigation and the closing link with stills alone. |
+| [AirPods Pro · Apple](https://www.apple.com/airpods-pro/) | The product appears in stages with a short message for each feature. | Use one fragrance impression per stop, then let the bottle and one action close the story. |
 
-[oso95/scroll-world](https://github.com/oso95/scroll-world) describes a scroll-scrubbed continuous camera journey built from connected pre-rendered video clips, with scene planning, frame continuity, a portable scrub engine and mobile/reduced-motion considerations. Its process foregrounds frame-matched connectors. The original prototype mapped scroll position to one video assembled from Magnific exports. The new player maps the same journey across four separately decoded clips.
+The [original study and Magnific catalogue notes](https://github.com/ps786586785857867978/philosykos-scroll-world/blob/ba12d1d/docs/creative-brief.md) record the research for the painted prototype. The table above revisits the design choices for the finished grove.
 
-### Four other interactive or scroll-led experiences
+## Technical plan
 
-1. **[The Boat — SBS](https://www.sbs.com.au/theboat/)** — Interactive graphic-novel storytelling. The [SBS learning resource](https://www.sbs.com.au/learn/resources/a-refugee-story-the-boat/) describes a journey through the story; the related production uses illustration, text and sound. Takeaway: let the reader set the pace and let text remain short enough to read while the image carries atmosphere.
-2. **[AirPods Pro — Apple](https://www.apple.com/airpods-pro/)** — A long-form product story with staged feature moments and image-led sections. Takeaway: each chapter needs one clear message, and the ending should make the product’s role explicit.
-3. **[Emons Logistics](https://www.emons.de/en)** — A reference named in the Scroll World README for continuous world-like product storytelling. The current site moves through service areas with large imagery and concise labels. Takeaway: use a journey to turn separate information into one connected place; this project applies that principle to a grove rather than logistics.
-4. **[Firestorm: how we did it — The Guardian](https://www.theguardian.com/guardian-masterclasses/firestorm-john-henley-journalism-course)** — The Guardian’s account of its interactive bushfire story describes a blend of long-form writing, documentary video and interactive elements. Takeaway: vary media and pacing while keeping one narrative thread; here the video is the continuous thread and the notes provide brief pauses.
-
-### Product language source
-
-[Diptyque Philosykos Eau de Parfum](https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1) describes the fragrance as an ode to the fig tree and calls out white cedar and the tree’s woody strength. Product copy in the site paraphrases that description.
-
-## Magnific MCP notes
-
-The connected Magnific MCP catalog was inspected on 5 October 2026 using `video_models_list`. The available models may change. These notes describe the earlier painted version. The current Blender production uses no paid generation services.
-
-- **Seedance 2.5** (`bytedance-seedance-pro-2.5`) supports 16:9, 1080p, 4–30 seconds, image start and end keyframes, image/video references, and prompt/camera-motion controls. The catalog labels it the top overall video recommendation. Image keyframes cannot be combined with its reference pool in the same request.
-- **MiniMax H3 Max** (`minimax-video-3_0-max`) supports 480p/768p, 5–15 seconds, start/end keyframes, and up to 9 image references. Use it for draft staging; its listed output is below the 1080p project target.
-- **Wan 3.0** (`wan-3-0`) lists 480p/720p/1080p, 2–30 seconds and start/end keyframes, but the current catalog marks it private/beta. Access may depend on account availability.
-- The generation tool accepts model slugs, duration, aspect ratio, resolution, prompt, camera motion, references, and optional keyframes. The MCP session supplies account access; no credentials are stored in this repository. Generation responses expose credit usage, but exact per-model cost and this account’s balance were not recorded here. The student-facing brief warns that credits are shared, so no further generation was run during this audit.
+- Serve HTML, CSS, local fonts, WebP stills, H.264 movies and JavaScript from GitHub Pages. No build pipeline or API key is needed in the browser.
+- Deliver 1600 × 900 on landscape screens and 720 × 900 on square or portrait screens. Load the selected orientation only. The first poster is preloaded. Fetch the current film and prepare its neighbours as the visitor approaches them.
+- Map native scroll distance to positions 0–899 in either direction. A short damped response softens wheel ticks. Explicit chapter travel eases into a precise resting frame. A touch, pointer, wheel or keyboard gesture interrupts travel.
+- Use WebCodecs and an indexed canvas player where available. Otherwise seek the same films in muted HTML video. Keep the last good picture while waiting. Missing timing data and reduced motion use stills. Reduced motion makes zero movie requests.
+- Check every shared endpoint, then inspect the path on desktop and phone, including reverse travel, a change of orientation and the product link. The [transition study](transitions.md) and [production guide](../production/README.md) document the implementation and its limits.
