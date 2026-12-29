@@ -26,7 +26,7 @@ def places(k, f):      # what changes by itself, as seen in frame k, for a pictu
     if f < 70: return [ball((1.423, -12.859, 1.222), .085, 99. if abs(k - f) <= 1.01 or like(k, f) else -1.)]      # the fig: only moments when it looked the same
     if f < 690: return []
     out = []
-    if k >= 797 or f >= 797: Mk, Mf = coconut(k), coconut(f); out.append(ball(Mk[:3, 3], .070, 2.6, Mf @ np.linalg.inv(Mk)))
+    if k >= 797 or f >= 797: Mk, Mf = coconut(k), coconut(f); out.append(ball(Mk[:3, 3], .070, 2.6 if min(k, f) >= 862 else .5, Mf @ np.linalg.inv(Mk)))      # while it rolls, only its own moment counts: the ball also holds the stone under it, which must not turn with it
     if 785 < f < 875: out.append(ball((STONE[0], STONE[1], BASE + TOP), .80, 2.6))      # its long shadow crosses the stone
     else: out.append(ball((STONE[0], STONE[1], BASE + TOP + .045), .095, 5.1))      # glass shows something else from every side
     while len(out) < 2: out.append(ball((0, 0, -999), .001, 99.))
