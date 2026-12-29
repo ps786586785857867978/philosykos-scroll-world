@@ -1,20 +1,29 @@
 /* Each movie starts on an IDR and contains only I/P frames in presentation order.
-   frames.js is generated at encode time, so the browser can decode a group of
-   six frames as soon as its bytes arrive. The same MP4 works in a video element. */
+   The packet indexes let the browser decode groups independently, six samples
+   for originals and 24 for the temporary, smaller copies. */
 class FrameTrack {
-  constructor(url, wake) {
+  constructor(url, wake, defer=false) {
     this.url = url;
     this.wake = wake;
     this.controller = new AbortController();
     this.cache = new Map();
     this.groups = new Map();
-    this.index = window.groveFrames?.[url.split('/').pop()];
+    const file=url.split('/').pop();
+    this.index = window.groveFrames?.[file] || window.grovePreviews?.[file];
+    this.span = this.index?.group || 6;
+    this.preview = !!window.grovePreviews?.[file];
     this.reader = null;
     this.received = 0;
-    this.fetchedGroups = new Set();
+    this.fetchedThrough = new Map();
     this.progressive = !!(this.index && window.VideoDecoder && window.EncodedVideoChunk);
     if (location.protocol === 'file:') this.useVideo(url);
-    else this.download();
+    else if (defer && this.progressive) {
+      // Another full movie is still arriving on this range-capable host.
+      // Permit exact frame requests without starting a second full stream.
+      this.deferred=true;
+      this.ranges=true;
+      this.bytes=new Uint8Array(this.index.offsets.at(-1));
+    } else this.download();
   }
 
   get closed() { return this.controller.signal.aborted; }
@@ -32,9 +41,11 @@ class FrameTrack {
   }
 
   async download() {
+    this.deferred=false;
+    this.lastProgress=performance.now();
     try {
       this.watchProgress();
-      const response = await fetch(this.url, {signal:this.controller.signal, priority:'low'});
+      const response = await fetch(this.url, {signal:this.controller.signal, priority:this.preview?'high':'low'});
       if (!response.ok) throw new Error('Film missing');
       this.ranges = response.headers.get('accept-ranges') === 'bytes';
       if (!this.progressive && this.ranges) {
@@ -49,7 +60,7 @@ class FrameTrack {
         return;
       }
       const reader = response.body.getReader();
-      this.bytes = new Uint8Array(this.index.offsets.at(-1));
+      this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
       while (!this.closed) {
         const {done, value} = await reader.read();
         if (done) break;
@@ -59,6 +70,7 @@ class FrameTrack {
         const n = Math.min(value.length,this.bytes.length-this.received);
         this.bytes.set(value.subarray(0,n),this.received);
         this.received += n;
+        this.lastProgress=performance.now();
         if (this.waitUntil && this.received >= this.waitUntil) {
           this.waitUntil = 0;
           this.wake();
@@ -76,7 +88,7 @@ class FrameTrack {
   }
 
   // The main stream fills the file in order. A scrub that outruns it
-  // needs only the target's six samples, starting at an independent IDR.
+  // needs only the samples from the independent IDR through the target.
   // One extra request per track at most. Keep sequential playback intact
   // when the server ignores ranges or the exact bytes are already near.
   cancelPriority() {
@@ -86,16 +98,28 @@ class FrameTrack {
 
   async prioritize(n) {
     if (!this.progressive || !this.bytes || this.closed) return;
-    const group=n-n%6;
+    const group=n-n%this.span;
     const offsets=this.index.offsets;
-    const start=offsets[group], end=offsets[Math.min(group+6,offsets.length-1)];
+    const through=this.preview ? Math.min(group+this.span,offsets.length-1) : n+1;
+    const start=offsets[group], end=offsets[through];
     if (this.priority?.group===group) return;
     this.cancelPriority();
-    if (end<=this.received || this.fetchedGroups.has(group)) return true;
-    if (!this.ranges || start<this.received+65536) return;
+    if (this.fetchedThrough.get(group)>=through) return true;
+    if (end<=this.received) {
+      this.fetchedThrough.set(group,through);
+      return true;
+    }
+    const arriving=performance.now()-this.lastProgress<300;
+    if (!this.ranges || (!this.deferred && arriving && start<this.received+65536)) return;
     const controller=new AbortController();
     this.priority={controller,group,end};
     const {signal}=controller;
+    const timeout=setTimeout(()=>{
+      if (this.priority?.controller===controller) {
+        this.ranges=false;
+        controller.abort();
+      }
+    },5000);
     try {
       const response=await fetch(this.url,{
         headers:{Range:'bytes='+start+'-'+(end-1)}, priority:'high', signal
@@ -109,13 +133,17 @@ class FrameTrack {
       const bytes=new Uint8Array(await response.arrayBuffer());
       if (signal.aborted || this.closed || !this.progressive || bytes.length!==end-start) return;
       this.bytes.set(bytes,start);
-      this.fetchedGroups.add(group);
+      this.fetchedThrough.set(group,through);
+      if (!this.deferred && this.received<this.bytes.length) this.watchProgress();
       return true;
     } catch {
       // The original stream remains authoritative if a range fails.
       if (!signal.aborted) this.ranges=false;
     } finally {
+      clearTimeout(timeout);
       if(this.priority?.controller===controller) this.priority=null;
+      if (this.deferred && !this.closed && (!this.ranges ||
+          (!signal.aborted && !(this.fetchedThrough.get(group)>=through)))) this.download();
     }
   }
 
@@ -146,6 +174,7 @@ class FrameTrack {
     this.progressive=false;
     this.releaseFrames();
     clearTimeout(this.timeout);
+    this.deferred=false;
     if (this.received===this.bytes.length) this.playFromBlob();
     else if (this.ranges) this.useVideo(this.url);
   }
@@ -183,20 +212,35 @@ class FrameTrack {
     v.src=src;
   }
 
+  ready(n) {
+    if (this.failed || this.closed) return false;
+    if (!this.progressive) {
+      const v=this.video, t=(n+.25)/30;
+      if (!v || v.readyState<2) return false;
+      for (let i=0;i<v.buffered.length;i++)
+        if (v.buffered.start(i)<=t && t<=v.buffered.end(i)) return true;
+      return false;
+    }
+    const group=n-n%this.span, offsets=this.index.offsets;
+    return this.cache.has(n) || this.fetchedThrough.get(group)>n ||
+      offsets[Math.min(group+this.span,offsets.length-1)]<=this.received;
+  }
+
   decode(group) {
     const {offsets,codec,description}=this.index;
-    const end=Math.min(group+6,offsets.length-1);
+    const fullEnd=Math.min(group+this.span,offsets.length-1);
+    // At rest a range may end inside the group. All frames are I/P, so
+    // the decoder never needs a later sample to reconstruct this one.
+    const end=offsets[fullEnd]<=this.received ? fullEnd : this.fetchedThrough.get(group) ?? group;
+    if (group>=0 && group<fullEnd && end<fullEnd) this.waitUntil=offsets[fullEnd];
     if (group<0 || group>=end || this.busy) return;
-    if (this.groups.has(group)) {
+    if (this.groups.get(group)>=end) {
       // Protect the most recently used group when changing direction.
       this.groups.delete(group);
-      this.groups.set(group,true);
+      this.groups.set(group,end);
       return;
     }
-    if (offsets[end]>this.received && !this.fetchedGroups.has(group)) {
-      this.waitUntil=offsets[end];
-      return;
-    }
+    this.groups.delete(group);
     this.busy=true;
     try {
       if (!this.reader) {
@@ -215,7 +259,7 @@ class FrameTrack {
       if (this.groups.size>=3) {
         const old=this.groups.keys().next().value;
         this.groups.delete(old);
-        for(let i=old;i<old+6;i++){
+        for(let i=old;i<old+this.span;i++){
           this.cache.get(i)?.close();
           this.cache.delete(i);
         }
@@ -230,7 +274,7 @@ class FrameTrack {
       this.reader.flush().then(()=>{
         clearTimeout(this.timeout);
         if (!this.progressive || this.closed) return;
-        this.groups.set(group,true);
+        this.groups.set(group,end);
         this.busy=false;
         this.wake();
       }).catch(()=>this.fallback());
@@ -240,12 +284,19 @@ class FrameTrack {
   // Return a decoded sample synchronously or signal via wake when it is ready.
   sample(n,direction) {
     if (this.progressive) {
-      const group=n-n%6;
+      const group=n-n%this.span;
       const frame=this.cache.get(n);
+      // Entering a chapter from its far end should not require waiting
+      // for the whole preview. Read one group at a time during reversal.
+      if (this.preview && this.ranges && !this.priority) {
+        const next=frame && direction<0 ? group-this.span : group;
+        if (next>=0 && this.index.offsets[next]>this.received+160000 && !this.ready(next))
+          this.prioritize(next).then(ready=>{if(ready && !this.closed)this.wake();});
+      }
       if (!frame) this.decode(group);
       else {
         this.decode(group);
-        if (direction) this.decode(group+6*direction);
+        if (direction) this.decode(group+this.span*direction);
       }
       return frame;
     }

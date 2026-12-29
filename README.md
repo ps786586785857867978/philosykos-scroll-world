@@ -64,7 +64,13 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 | Landscape | 1600 × 900 | 70.5 MB | Five WebP stills |
 | Portrait and square | 720 × 900 | 32.3 MB | Five WebP stills |
 
-These sizes cover a complete walk. When a scroll outruns the stream, the player can [request just the group of frames at the destination](production/README.md#loading-on-a-slow-connection) from the original MP4. A slow connection can still pause continuous travel while the next frames arrive.
+### Lighter video during buffering
+
+On slower connections, the player can **use a lighter video while the original buffers, then switch back to the original**. The picture may look softer for a moment. Both versions show the same camera position at every step, so the switch keeps your place in the story.
+
+Each chapter has a full-size still for its landing. If you stop between chapters, the player can [request the original frame for that exact position](production/README.md#loading-on-a-slow-connection) without waiting for the entire film to download.
+
+The table lists the original films. The optional lighter clips total 4.5 MB for landscape or 3.8 MB for portrait. Visitors who choose reduced motion see only the stills.
 
 ## Process and sources
 
@@ -82,6 +88,7 @@ Run these from the repository root with FFmpeg, ffprobe, Python 3, NumPy and Ope
 
 ```sh
 python3 tests/continuity.py
+python3 tests/previews.py
 python3 tests/media.py
 python3 tests/approach.py
 python3 tests/pace.py
@@ -105,4 +112,4 @@ node tests/loading.cjs
 
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
 
-The loading test suspends each normal download after its first six samples. It checks the byte ranges and the frame timestamps that reach the canvas when the visitor scrolls across the remaining footage in both directions.
+The preview check compares every lighter frame with its original and verifies their timestamps. The loading test suspends the full-size downloads after their first six samples. It checks that the player restores the original picture at each pause in both directions.

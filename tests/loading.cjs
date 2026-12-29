@@ -1,5 +1,5 @@
-/* Hold back almost the entire MP4. Only correct on-demand byte ranges
-   should be able to paint the requested frames during this test. */
+/* Hold back almost the entire full-size MP4. The preview can move, but
+   the original byte ranges must supply each intermediate resting frame. */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -19,13 +19,17 @@ const media=path.join(__dirname,'..','public','grove');
         const request=window.fetch;
         window.movies=[];
         window.ranges=[];
+        window.previewFrames=0;
         window.fetch=async (url,options={})=>{
-          if (!String(url).endsWith('.mp4')) return request(url,options);
+          if (!String(url).endsWith('.mp4') || url.endsWith('-lite.mp4')) return request(url,options);
           const file=url.split('/').pop();
           const offsets=groveFrames[file].offsets;
           const range=options.headers?.Range;
           if (range) {
             ranges.push([file,range]);
+            // Let the smaller film reach the canvas before the original
+            // samples arrive, even on a very fast development server.
+            if (ranges.length===1) await new Promise(resolve=>setTimeout(resolve,450));
             return request(url,options);
           }
           movies.push(file);
@@ -38,12 +42,14 @@ const media=path.join(__dirname,'..','public','grove');
         const draw=CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage=function(image,...rest){
           draw.call(this,image,...rest);
+          if (image.displayWidth===640 || image.displayWidth===384) previewFrames++;
           window.sample=image instanceof VideoFrame ? Math.round(image.timestamp*30/1e6) : null;
         };
       });
       // Serve ranges locally even on a plain Python development server.
       await page.route('**/*.mp4',async route=>{
         const file=path.basename(new URL(route.request().url()).pathname);
+        if (file.endsWith('-lite.mp4')) return route.continue();
         const bytes=fs.readFileSync(path.join(media,file));
         const match=/^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range);
         assert(match);
@@ -57,24 +63,27 @@ const media=path.join(__dirname,'..','public','grove');
       const held=n=>page.waitForFunction(n=>document.querySelector('#view.resting')?.dataset.frame==n,n,{timeout:5000});
       await held(0);
       const suffix=width<height?'-p.mp4':'.mp4';
-      for(const frame of [7,68,45,218,391,458,632,819,899,632,218,0]){
+      for(const frame of [7,68,45,46,47,218,391,458,632,819,899,632,218,0]){
         const [file,n,range]=await page.evaluate(([frame,suffix])=>{
           const leg=[0,218,391,632].findLastIndex(stop=>stop<=frame);
           const file=(leg+1)+suffix;
           const {times}=groveFrames, offsets=groveFrames[file].offsets;
           const n=times.indexOf(frame)-times.indexOf([0,218,391,632][leg]);
           const start=n-n%6;
-          const range='bytes='+offsets[start]+'-'+(offsets[Math.min(start+6,offsets.length-1)]-1);
+          const range='bytes='+offsets[start]+'-'+(offsets[n+1]-1);
           const distance=groveRoute(innerWidth/innerHeight,groveMotion).distance(frame);
           scrollTo(0,distance*(document.documentElement.scrollHeight-innerHeight)/899);
           return [file,n,range];
         },[frame,suffix]);
         await held(frame);
-        const seen=await page.evaluate(()=>({movies,ranges,sample}));
+        const seen=await page.evaluate(()=>({movies,ranges,sample,quality:document.querySelector('#view').dataset.quality}));
         if (frame===68) assert.deepEqual(seen.movies,['1'+suffix],'early neighbour download');
+        assert.equal(seen.quality,'original','preview remained at rest');
+        if ([0,218,391,632,899].includes(frame) && seen.sample===null) continue;
         assert.equal(seen.sample,n,'wrong video sample at '+frame);
         if(n>=6)assert(seen.ranges.some(([name,bytes])=>name===file&&bytes===range),'wrong byte range');
       }
+      assert(await page.evaluate(()=>previewFrames>0),'buffering never showed the lighter film');
       assert.deepEqual(errors,[]);
       console.log(width,'exact forward and reverse samples with the main streams suspended');
       await page.close();

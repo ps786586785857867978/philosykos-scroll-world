@@ -27,9 +27,15 @@ For any replacement film, regenerate the five posters for its orientation and th
 
 The opening still and local WOFF2 fonts take priority. The three Latin font subsets total about 53 kB. They retain the original letter outlines, spacing and layout features for the site copy. The original TTF files remain as fallbacks. The first wide clip is 15.54 MB, and the first portrait clip is 7.64 MB. A browser without WebCodecs can seek the MP4 directly on a server that supports byte ranges. Whole-file servers use a local blob.
 
-With WebCodecs, the current film streams in order. If the visitor stops scrolling for 140 ms while waiting on missing data, [the player](../player.js) can ask for the exact group containing the target. It reads the start and end offsets from the packet index, checks the HTTP 206 response and inserts the bytes into the same buffer used by the normal decoder. Changing direction cancels an obsolete request. If the server ignores ranges, the regular stream still works.
+With WebCodecs, the current film streams in order. If the visitor stops scrolling for 140 ms while waiting on missing data, [the player](../player.js) can request just the bytes from the preceding keyframe through the exact target. It reads the start and end offsets from the packet index, checks the HTTP 206 response and inserts the bytes into the same buffer used by the normal decoder. Changing direction cancels an obsolete request. If the server ignores ranges, the regular stream still works.
 
 This trades a small amount of repeat traffic for shorter waits during a jump. Continuous playback still depends on bandwidth. The films, keyframes, colour, resolution and timeline are unchanged.
+
+### Lighter video during buffering
+
+If a moving frame is still missing after 90 ms, the player can load a smaller H.264 copy of that part of the walk. It uses the same sample numbers in both directions. Landscape previews are 640 × 360 and portrait previews are 384 × 480. The player returns to the original as soon as the requested frame is available. It only marks a picture as resting after drawing an original video frame or a full-size chapter still.
+
+Run `python3 production/previews.py` from the repository root with FFmpeg and ffprobe installed to rebuild these tracks after replacing the original films. The script keeps all the camera samples, checks timestamps and byte offsets, and writes [previews.js](../public/grove/previews.js). The previews use groups of 24 samples so that fewer frames need to be encoded independently.
 
 ## Motion and framing
 
