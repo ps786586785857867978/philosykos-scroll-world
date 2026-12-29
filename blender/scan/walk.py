@@ -58,7 +58,7 @@ def pose(f, tall=0):
     w = np.linspace(-1, 1, 9); k = 1 - w * w * .98; k /= k.sum(); span = 13 * min(1., min(abs(f - s) for s in STOPS) / 13)
     v = sum(kk * pchip(_x, _v, float(np.clip(f + ww * span, 0, 899))) for kk, ww in zip(k, w)); t = pchip(_tx, _tv, float(f)) if tall else (v[5], 0., 0.)
     return v[:3], v[3], v[4], t[0], t[1], t[2], math.exp(v[6]), v[7], v[8], v[9]
-GONE = (56, 48)      # the frame at which the opening fig leaves the picture: wide, tall. It must have opened by then.
+GONE = (56, 40)      # the frame at which the opening fig leaves the picture: wide, tall. It must have opened by then. A tall phone shows only the middle 416 of the 720 pixels.
 # The frames that Blender renders. A picture without rays of its own borrows them from its neighbours, which works only while nothing passes quickly by the lens:
 # where leaves do (the way out from under the first tree, and everything from the slope on), every frame is rendered.
 LIGHT = sorted({*range(0, 66), *range(66, 124, 2), *range(124, 155), *range(156, 230, 2), *range(230, 900)})
