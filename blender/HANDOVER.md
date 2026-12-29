@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md` in the main folder first. It holds the owner's rules and the table of the five stops.
 
-The animation is finished and its files are in `public/grove/` on this branch. Nothing here is on the live site, and nothing goes to `main` without the owner's clear yes.
+The animation is finished and live: on 29 December 2026 the owner approved putting the films, stills and `frames.js` on `main` (commit `b83fe61`). This `blender/` folder is only on this branch. Nothing more goes to `main` without the owner's clear yes.
 
 ## Where it stands
 
