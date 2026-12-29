@@ -86,6 +86,8 @@ A fourth fault turned up there: grain and eaten edges on the leaves nearest the 
 
 A fifth fault showed in the last part: while the coconut rolled, its shadow broke into pale streaks where it touches the stone. The cleaning step carries the coconut's light along as it turns and took a ring of stone with it. `places()` in `lab/light.py` now uses only the light of the same moment there until the coconut stands still (frame 862).
 
+A sixth fault was in the tall film only: the fig opened on the wide picture's timing and had already slid out of the narrow one when it did, so phones never saw the red inside. `GONE` in `walk.py` holds the frame at which it leaves each picture (56 wide, 48 tall), and it is fully open by then. The wide film is unchanged.
+
 ## Changed in the scene since the stills in `pictures/`
 
 Checked in small test frames only, not yet in the finished film.

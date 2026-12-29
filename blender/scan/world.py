@@ -11,7 +11,7 @@ ap = argparse.ArgumentParser(); [ap.add_argument('--' + k, type=t, default=d) fo
   (('w', int, 960), ('h', int, 540), ('spp', int, 10), ('out', str, S + 'w_'), ('frames', str, '391'), ('tall', int, 0), ('sun', float, 56), ('sunlamp', float, 16), ('sky', float, 1.25), ('grass', float, 1.), ('seed', int, 4), ('frame', int, 7), ('depth', int, 1), ('bottle', str, 'stand-in'), ('resume', int, 0), ('ctx', str, ''), ('raw', int, 0), ('crop', str, ''), ('pin', int, 0), ('limit', float, 1e9))]
 a = ap.parse_args(ARGS); t0 = time.time(); unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 FR = [int(x) for x in a.frames.split(',')] if ':' not in a.frames else list(range(*[int(x) for x in a.frames.split(':')]))
-from walk import pose, OFF, OLD, STONE, BASE, TOP, path, ground
+from walk import pose, OFF, OLD, STONE, BASE, TOP, GONE, path, ground
 CTX = [int(x) for x in a.ctx.split(',')] if a.ctx else FR; CAMS = np.array([pose(f, a.tall)[0] for f in CTX]); Y0, Y1 = CAMS[:, 1].min(), CAMS[:, 1].max(); print('walk', FR[0], FR[-1], 'y', Y0.round(1), Y1.round(1))
 NEARFIRST = Y0 < 9
 if NEARFIRST:

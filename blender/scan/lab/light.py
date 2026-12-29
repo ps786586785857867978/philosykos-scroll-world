@@ -16,14 +16,14 @@ def calm(c):      # a single ray far brighter than every ray beside it is a stra
     if not CALM: return c
     l = c.max(2); lim = cv2.dilate(l, RING) * 1.1 + .004; return np.ascontiguousarray((c * np.minimum(1, lim / np.maximum(l, 1e-6))[..., None]).astype(np.float32))
 CALM = True
-from walk import STONE, BASE, TOP
+from walk import STONE, BASE, TOP, GONE
 from moving import coconut      # where the coconut is, and how it is turned, at any frame
 def ball(c, r, win, M=None): b = Ball(); b.c[:] = [float(q) for q in c]; b.r, b.win, b.move = r, win, int(M is not None); b.M[:] = [float(q) for q in (M[:3].ravel() if M is not None else np.eye(4)[:3].ravel())]; return b
 _g = np.array([pose(q)[0] for q in range(0, 61)]); _g = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_g, axis=0), axis=1))]      # the fig's own clock, the same as in props.py
-def fig_age(f): sm = lambda x: (lambda x: x * x * (3 - 2 * x))(min(1., max(0., x))); g = float(np.interp(f, range(0, 61), _g / _g[56])); return sm((g - .06) / .62), .40 * sm((g - .48) / .50)
-def like(k, f): a, b = fig_age(k), fig_age(f); return abs(a[0] - b[0]) < .025 and abs(a[1] - b[1]) < .002
-def places(k, f):      # what changes by itself, as seen in frame k, for a picture at moment f
-    if f < 70: return [ball((1.423, -12.859, 1.222), .085, 99. if abs(k - f) <= 1.01 or like(k, f) else -1.)]      # the fig: only moments when it looked the same
+def fig_age(f, tall): sm = lambda x: (lambda x: x * x * (3 - 2 * x))(min(1., max(0., x))); g = float(np.interp(f, range(0, 61), _g / _g[GONE[tall]])); return sm((g - .06) / .62), .40 * sm((g - .48) / .50)
+def like(k, f, tall): a, b = fig_age(k, tall), fig_age(f, tall); return abs(a[0] - b[0]) < .025 and abs(a[1] - b[1]) < .002
+def places(k, f, tall):      # what changes by itself, as seen in frame k, for a picture at moment f
+    if f < 70: return [ball((1.423, -12.859, 1.222), .085, 99. if abs(k - f) <= 1.01 or like(k, f, tall) else -1.)]      # the fig: only moments when it looked the same
     if f < 690: return []
     out = []
     if k >= 797 or f >= 797: Mk, Mf = coconut(k), coconut(f); out.append(ball(Mk[:3, 3], .070, 2.6 if min(k, f) >= 862 else .5, Mf @ np.linalg.inv(Mk)))      # while it rolls, only its own moment counts: the ball also holds the stone under it, which must not turn with it
@@ -41,7 +41,7 @@ class Rays:
     def light(s, f, W, clampv=6., full=False):
         ks = [k for k in s.keys if abs(k - f) < W]; D = [s.get(k) for k in ks]; n = len(ks); H2, W2 = s.h * 2, s.w * 2
         wt = np.array([.5 + .5 * math.cos(math.pi * (k - f) / W) for k in ks], np.float32); jit = np.array([[d[2][0] / 2, d[2][1] / 2] for d in D], np.float32); cams = (Cam * n)(*[cam(k, s.tall, s.w, s.h) for k in ks]); t = cam(f, s.tall, s.w, s.h)
-        out = np.zeros((H2, W2, 3), np.float32); dep = np.zeros((H2, W2), np.float32); dt = np.array([k - f for k in ks], np.float32); bl = [places(k, f) for k in ks]; nb = max(len(b) for b in bl); arr = (Ball * max(1, n * nb))()
+        out = np.zeros((H2, W2, 3), np.float32); dep = np.zeros((H2, W2), np.float32); dt = np.array([k - f for k in ks], np.float32); bl = [places(k, f, s.tall) for k in ks]; nb = max(len(b) for b in bl); arr = (Ball * max(1, n * nb))()
         for a_, b_ in enumerate(bl):
             for c_, q_ in enumerate(b_): arr[a_ * nb + c_] = q_
         G.gather(n, (fp * n)(*[p(d[0]) for d in D]), (fp * n)(*[p(d[1]) for d in D]), cams, p(jit), p(wt), p(dt), arr, nb, 4.1, ctypes.byref(t), W2, H2, clampv, p(out), p(dep))
