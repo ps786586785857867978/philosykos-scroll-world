@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#252817">
-  <meta name="description" content="A walk through a Greek fig grove, from the first leaves to the scent of Diptyque Philosykos.">
+  <meta name="description" content="Follow a fig from green fruit to the scent of sun-warmed wood in this interactive study of Diptyque Philosykos.">
   <title>Philosykos — A walk through the fig grove</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="public/type/cormorant.ttf" as="font" type="font/ttf" crossorigin>
@@ -36,16 +36,17 @@
           <p class="eyebrow">Eau de parfum</p>
           <h1>Philosykos</h1>
           <p class="line">A walk through the fig grove</p>
+          <p class="sr">A single green fig ripens and opens as you leave the first tree.</p>
         </section>
         <section hidden>
-          <p class="eyebrow">Mount Pelion, Greece</p>
+          <p class="eyebrow">Fig leaf</p>
           <h2>Over the hill</h2>
           <p class="line">Warm air carries the green scent of crushed leaves.</p>
         </section>
         <section hidden>
           <p class="eyebrow">Fig fruit</p>
           <h2>In the orchard</h2>
-          <p class="line">A drop of milky sap gathers on a broken stem.</p>
+          <p class="line">Between the rows, a milky sweetness lingers.</p>
         </section>
         <section hidden>
           <p class="eyebrow">Fig wood</p>
@@ -55,6 +56,7 @@
         <section hidden>
           <p class="eyebrow">Eau de parfum</p>
           <h2>Philosykos</h2>
+          <p class="sr">The perfume stands on a stone between a coconut and an open fig.</p>
           <a class="discover" href="https://us.diptyqueparis.com/en-us/products/eau-de-parfum-philosykos-philop75cv1" target="_blank" rel="noopener noreferrer">Discover the fragrance <svg><use href="#arrow"/></svg></a>
         </section>
       </div>
@@ -73,7 +75,7 @@
           <span id="number">01</span><i></i><span>05</span>
           <button class="circle" id="next" aria-label="Next chapter"><svg><use href="#arrow"/></svg></button>
         </div>
-        <button id="credits">Credits</button>
+        <button id="credits" aria-haspopup="dialog">Credits</button>
       </footer>
       <span class="sr" id="announce" aria-live="polite"></span>
     </div>
@@ -95,23 +97,12 @@
     <div id="credits-page" hidden>
       <p class="eyebrow">A student project</p>
       <h2 id="credits-title">Credits</h2>
-      <p>A study of Diptyque Philosykos in five Blender scenes. Diptyque, the perfume name and the original label design belong to Diptyque. This project is independent.</p>
-      <h3>3D scans</h3>
-      <p>Adapted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. All scans and photographs were modified.</p>
-      <ul>
-        <li><a href="https://sketchfab.com/3d-models/1d4afb668a714188935966d3ee9b2e33">Fig</a> by disc3d</li>
-        <li>Olive trees <a href="https://sketchfab.com/3d-models/501a811863034ad883922a48c240a1fb">1</a>, <a href="https://sketchfab.com/3d-models/cde7b00c8b0e41b39b71842a2ed4a78b">2</a>, <a href="https://sketchfab.com/3d-models/aa546771c5a0449b8e499d74313144c5">3</a>, <a href="https://sketchfab.com/3d-models/27fdeca33d5a487c856db417a7b0f6ee">4</a> by b_nealie</li>
-        <li><a href="https://sketchfab.com/3d-models/afe3221922ef4bdbb0cb25a2656e1afb">Coconut</a> by matousekfoto</li>
-        <li><a href="https://sketchfab.com/3d-models/bc0d7499b8334b309945bd0c585a1954">Rock 1 Montebu</a> and <a href="https://sketchfab.com/3d-models/a6bab7aa743c492a946fb4b9c481d9e9">Yello rock 1</a> by 3dhdscan</li>
-        <li><a href="https://sketchfab.com/3d-models/112533f65f3d4848ae14d18ed59f0db2">Rock 17</a> by klessgyzen</li>
-      </ul>
-      <h3>Botanical photographs</h3>
-      <p>iNaturalist, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a></p>
-      <ul>
-        <li>Fig leaves by <a href="https://www.inaturalist.org/photos/214942300">Martin Kalfatovic</a>, <a href="https://www.inaturalist.org/photos/91700261">Daniel Cahen</a> and <a href="https://www.inaturalist.org/photos/278605304">Daniel Kennedy</a></li>
-        <li>Poppies by Eleftherios Katsillis (<a href="https://www.inaturalist.org/photos/114734067">1</a>, <a href="https://www.inaturalist.org/photos/114302757">2</a>) and <a href="https://www.inaturalist.org/photos/613724839">Patrick Hacker</a></li>
-      </ul>
-      <p><a href="public/grove/CREDITS.md">Full asset credits</a> · <a href="https://github.com/oso95/scroll-world">Scroll World reference</a></p>
+      <p>An independent study of Diptyque Philosykos. The bottle was modelled and the label redrawn for this walk. The names and original label belong to Diptyque.</p>
+      <h3>The grove</h3>
+      <p>Built in Blender with trees, grass, flowers, stone, ground, bark and sky from <a href="https://polyhaven.com/">Poly Haven</a> (<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>).</p>
+      <h3>Fig leaves</h3>
+      <p>Adapted from photographs by <a href="https://www.inaturalist.org/photos/214942300">Martin Kalfatovic</a> and <a href="https://www.inaturalist.org/photos/91700261">Daniel Cahen</a> on iNaturalist (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>).</p>
+      <p class="sources"><a href="public/grove/CREDITS.md">Full credits</a> · <a href="https://github.com/oso95/scroll-world">Scroll World reference</a></p>
     </div>
   </dialog>
 </body>

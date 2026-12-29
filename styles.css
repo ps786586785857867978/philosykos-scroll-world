@@ -66,7 +66,7 @@ dialog .close{position:absolute;top:20px;right:20px;border-color:#26302052}
 dialog h2{font-size:clamp(50px,5vw,75px);margin:26px 0}
 dialog .intro{font:italic 26px/1.1 var(--serif);max-width:17em}
 dialog ol{list-style:none;padding:0;margin:35px 0}
-dialog li a:not(#credits-page a){display:grid;align-items:center;grid-template-columns:30px 1fr 24px;border-top:1px solid #26302045;padding:14px 0;font:28px/1 var(--serif)}
+#notes-page li a{display:grid;align-items:center;grid-template-columns:30px 1fr 24px;border-top:1px solid #26302045;padding:14px 0;font:28px/1 var(--serif)}
 dialog li:last-child{border-bottom:1px solid #26302045}
 dialog li small,dialog li em{font:12px/1.4 Text,sans-serif}
 dialog li small{grid-row:span 2}
@@ -76,8 +76,7 @@ dialog li a:hover svg{transform:translateX(4px)}
 #credits-page{font-size:15px;line-height:1.6}
 #credits-page a{text-decoration:underline;text-underline-offset:3px}
 #credits-page h3{margin:24px 0 6px;font:32px/1 var(--serif)}
-#credits-page ul{padding-left:17px}
-#credits-page li:last-child{border:0}
+#credits-page .sources{margin-top:24px}
 noscript{position:fixed;bottom:10vh;left:5vw}
 @media(min-aspect-ratio:2/1){
   #opening img,#view{object-position:center 21%}
