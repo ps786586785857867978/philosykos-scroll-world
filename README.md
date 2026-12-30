@@ -70,7 +70,7 @@ On a first visit, the player can **use a lighter video while the original buffer
 
 Each chapter has a full-size still for its landing. If you stop between chapters, the player can [request the original frame for that exact position](production/README.md#loading-on-a-slow-connection) without waiting for the entire film to download.
 
-If you scroll very quickly before those clips arrive, the player can also fetch a smaller file with 88 frames from across the walk. It uses the closest available view along your path until the regular clips catch up. This adds about 0.7 MB for landscape or 0.6 MB for portrait only when needed.
+If the page loads slowly or you scroll faster than the clips arrive, the player can use a smaller file with 88 frames from across the walk. This lets you keep moving in either direction while the regular clips load. Motion can look less fluid during that time. The extra file adds about 0.7 MB for landscape or 0.6 MB for portrait only when needed.
 
 ## Process and sources
 
@@ -110,6 +110,7 @@ node tests/holds.cjs
 node tests/loading.cjs
 node tests/gestures.cjs
 FAST=1 node tests/gestures.cjs
+SLOW=1 node tests/gestures.cjs
 ```
 
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
@@ -117,3 +118,5 @@ The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable v
 The preview check compares every lighter frame with its original and verifies their timestamps. The loading test suspends the full-size downloads after their first six samples. It checks that the player restores the original picture at each pause in both directions. It then gives the first film a larger buffer and checks that the next film starts loading early.
 
 The gesture tests start with an empty browser cache and simulate a 5 Mbps connection. They scroll directly through the scenes, pause briefly and change direction. They measure gaps between visible frames, how far the picture trails the scroll position and whether the last frame returns to full detail.
+
+The `SLOW=1` test uses 1 Mbps and checks that the smaller file covering all four scenes loads first. For this test use a server that supports HTTP byte ranges, such as GitHub Pages. Set `SITE_URL` to the URL of that deployment.

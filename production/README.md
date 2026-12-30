@@ -27,7 +27,9 @@ For any replacement film, regenerate the five posters for its orientation and th
 
 The opening still and local WOFF2 fonts take priority. The three Latin font subsets total about 53 kB. They retain the original letter outlines, spacing and layout features for the site copy. The original TTF files remain as fallbacks. The first wide clip is 15.54 MB, and the first portrait clip is 7.64 MB. A browser without WebCodecs can seek the MP4 directly on a server that supports byte ranges. Whole-file servers use a local blob.
 
-The first request for moving footage is the lightweight clip at the current chapter. At 75% of each file the player can start the next request, prioritising the direction of travel. A jump changes the order. The four previews take priority over whole original films. If they take longer than 1.8 seconds to load, the player limits concurrent full-film downloads to one on the WebCodecs path.
+Normally the first request for moving footage is the lightweight clip at the current chapter. At 75% of each file the player can start the next request, prioritising the direction of travel. A jump changes the order. The four previews take priority over whole original films. If they take longer than 1.8 seconds to load, the player limits concurrent full-film downloads to one on the WebCodecs path.
+
+If the page takes more than 1.2 seconds to start the player, browsers with WebCodecs fetch the 88-frame route first. During manual scrolling, the player then loads one chapter preview at a time to leave bandwidth for an exact stop. If someone starts a guided walk before the smaller file is 75% complete, the player cancels that download to give the chapter clip priority.
 
 Once the route is buffered, the player can start loading the next original after 32 camera positions and prepare the preceding one within the first 80. It checks that the active film is complete or has 36 samples in hand, capped at its last frame.
 

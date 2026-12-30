@@ -127,12 +127,15 @@ class FrameTrack {
     const controller=new AbortController();
     this.priority={controller,group,end};
     const {signal}=controller;
+    // Give a larger original frame time to arrive alongside a preview on
+    // a 1 Mbps connection. A new scroll target still cancels it immediately.
+    const deadline=this.preview ? 5000 : Math.min(15000,Math.max(5000,1500+(end-start)/52));
     const timeout=setTimeout(()=>{
       if (this.priority?.controller===controller) {
         this.ranges=false;
         controller.abort();
       }
-    },5000);
+    },deadline);
     try {
       const response=await fetch(this.url,{
         headers:{Range:'bytes='+start+'-'+(end-1)}, priority:'high', signal
@@ -314,13 +317,13 @@ class FrameTrack {
   }
 
   // Return a decoded sample synchronously or signal via wake when it is ready.
-  sample(n,direction) {
+  sample(n,direction,allowRange=true) {
     if (this.progressive) {
       const group=n-n%this.span;
       const frame=this.cache.get(n);
       // Entering a chapter from its far end should not require waiting
       // for the whole preview. Read one group at a time during reversal.
-      if (this.preview && !this.index.poses && this.ranges && !this.priority) {
+      if (allowRange && this.preview && !this.index.poses && this.ranges && !this.priority) {
         const next=frame && direction<0 ? group-this.span : group;
         if (next>=0 && this.index.offsets[next]>this.received+160000 && !this.ready(next))
           this.prioritize(next).then(ready=>{if(ready && !this.closed)this.wake();});

@@ -4,6 +4,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const site=process.env.SITE_URL || 'http://127.0.0.1:4189/';
 const fast=process.env.FAST==='1';
+const slow=process.env.SLOW==='1';
 const gestures=fast ? [
   [310,1300,90],[708,1400,0],[899,1100,250],[425,1600,200],
   [48,1500,100],[870,2400,0],[457,1700,0]
@@ -23,7 +24,7 @@ const gestures=fast ? [
       const cdp=await page.context().newCDPSession(page);
       await cdp.send('Network.enable');
       await cdp.send('Network.emulateNetworkConditions',{
-        offline:false,latency:80,downloadThroughput:625000,uploadThroughput:125000
+        offline:false,latency:80,downloadThroughput:slow ? 125000 : 625000,uploadThroughput:125000
       });
       const errors=[],movies=[];
       page.on('pageerror',e=>errors.push(String(e)));
@@ -67,7 +68,9 @@ const gestures=fast ? [
       console.log(width,stats,'whole-file requests',movies);
       const firstOriginal=movies.findIndex(file=>!file.endsWith('-lite.mp4'));
       const initial=firstOriginal<0 ? movies : movies.slice(0,firstOriginal);
-      assert.equal(new Set(initial.filter(f=>!f.startsWith('scrub'))).size,4);
+      if(slow) assert(initial[0]?.startsWith('scrub'),'slow start should prioritise the full route');
+      if(!slow || firstOriginal>=0)
+        assert.equal(new Set(initial.filter(f=>!f.startsWith('scrub'))).size,4);
       if(fast) assert(initial.some(f=>f.startsWith('scrub')),'fast swipe track missing');
       assert(stats.behind/stats.total<.05,'scroll and picture diverged for too long');
       assert(stats.maxGap<500,'missing frames during manual travel');
