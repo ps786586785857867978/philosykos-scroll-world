@@ -56,7 +56,7 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 1. [script.js](script.js) uses [motion.js](public/grove/motion.js) to map scroll distance to positions 0–899. The player gives more scroll distance to frames with more visible movement, especially on the turn toward the old tree. Manual scrolling and chapter navigation follow the same curve in both directions.
 2. [frames.js](public/grove/frames.js) lists 900 whole positions and 360 additional samples near the stops. Each pair of adjacent MP4s shares an endpoint. The player displays it once and keeps the text, framing and progress indicator in sync with the picture.
 3. [player.js](player.js) streams the current file, decodes nearby groups of six samples with WebCodecs and retains the last picture while the next is loading. Native HTML video handles browsers without WebCodecs. At 30 encoded samples per second, the native seek time is the local sample index divided by 30, with a small offset into the frame.
-4. The opening poster and small WOFF2 fonts load first. The player starts preparing neighbouring clips early, as soon as the current clip has enough frames buffered. On slower connections it can prepare a lighter copy in the direction of travel. Reduced motion uses five stills with the same controls and no video requests. If a clip fails or a download stalls, the story can still reach the ending.
+4. The opening poster and small WOFF2 fonts load first. The player buffers the four lightweight clips for the current screen orientation before downloading the large films in full. An exact frame for a pause can take priority at any time. Reduced motion uses five stills with the same controls and no video requests.
 5. When movement stops, the canvas holds one frame. A light sharpening filter compensates for browser scaling at any stop, including pauses between chapters. The original depth of field remains visible in the background.
 
 | Delivery | Resolution | Four silent H.264 files | Fallback |
@@ -66,11 +66,11 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 
 ### Lighter video during buffering
 
-On slower connections, the player can **use a lighter video while the original buffers, then switch back to the original**. The picture may look softer for a moment. Both versions show the same camera position at every step, so the switch keeps your place in the story.
+On a first visit, the player can **use a lighter video while the original buffers, then switch back to the original**. The four lightweight clips total 4.5 MB for landscape or 3.8 MB for portrait. They cover the entire route so the opening film doesn't hold up the later scenes. Both versions share the same camera positions. The picture can look softer until the original catches up.
 
 Each chapter has a full-size still for its landing. If you stop between chapters, the player can [request the original frame for that exact position](production/README.md#loading-on-a-slow-connection) without waiting for the entire film to download.
 
-The table lists the original films. The optional lighter clips total 4.5 MB for landscape or 3.8 MB for portrait. Visitors who choose reduced motion see only the stills.
+If you scroll very quickly before those clips arrive, the player can also fetch a smaller file with 88 frames from across the walk. It uses the closest available view along your path until the regular clips catch up. This adds about 0.7 MB for landscape or 0.6 MB for portrait only when needed.
 
 ## Process and sources
 
@@ -108,8 +108,12 @@ node tests/landings.cjs
 PHONE=1 node tests/landings.cjs
 node tests/holds.cjs
 node tests/loading.cjs
+node tests/gestures.cjs
+FAST=1 node tests/gestures.cjs
 ```
 
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
 
 The preview check compares every lighter frame with its original and verifies their timestamps. The loading test suspends the full-size downloads after their first six samples. It checks that the player restores the original picture at each pause in both directions. It then gives the first film a larger buffer and checks that the next film starts loading early.
+
+The gesture tests start with an empty browser cache and simulate a 5 Mbps connection. They scroll directly through the scenes, pause briefly and change direction. They measure gaps between visible frames, how far the picture trails the scroll position and whether the last frame returns to full detail.

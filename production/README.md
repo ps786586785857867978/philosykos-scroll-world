@@ -27,17 +27,21 @@ For any replacement film, regenerate the five posters for its orientation and th
 
 The opening still and local WOFF2 fonts take priority. The three Latin font subsets total about 53 kB. They retain the original letter outlines, spacing and layout features for the site copy. The original TTF files remain as fallbacks. The first wide clip is 15.54 MB, and the first portrait clip is 7.64 MB. A browser without WebCodecs can seek the MP4 directly on a server that supports byte ranges. Whole-file servers use a local blob.
 
-The player can start loading the next film after 32 camera positions and prepare the preceding film within the first 80. It gives these requests low priority and checks that the active film is complete or has 36 samples in hand, capped at its last frame. When buffering, it can instead prepare the smaller clip in the direction of travel once the current preview has a group of samples in hand.
+The first request for moving footage is the lightweight clip at the current chapter. At 75% of each file the player can start the next request, prioritising the direction of travel. A jump changes the order. The four previews take priority over whole original films. If they take longer than 1.8 seconds to load, the player limits concurrent full-film downloads to one on the WebCodecs path.
 
-With WebCodecs, the current film streams in order. If the visitor stops scrolling for 140 ms while waiting on missing data, [the player](../player.js) can request just the bytes from the preceding keyframe through the exact target. It reads the start and end offsets from the packet index, checks the HTTP 206 response and inserts the bytes into the same buffer used by the normal decoder. Changing direction cancels an obsolete request. If the server ignores ranges, the regular stream still works.
+Once the route is buffered, the player can start loading the next original after 32 camera positions and prepare the preceding one within the first 80. It checks that the active film is complete or has 36 samples in hand, capped at its last frame.
+
+With WebCodecs, [the player](../player.js) can request just the bytes from the preceding keyframe through the exact target. It waits for a pause of 240 ms while the previews are arriving and 140 ms afterward. It reads the offsets from the packet index, checks the HTTP 206 response and inserts the bytes into the same buffer used by the normal decoder. Changing direction cancels an obsolete request. If the server ignores ranges, the regular stream still works.
 
 This trades a small amount of repeat traffic for shorter waits during a jump. Continuous playback still depends on bandwidth. The films, keyframes, colour, resolution and timeline are unchanged.
 
 ### Lighter video during buffering
 
-If a moving frame is still missing after 90 ms, the player can load a smaller H.264 copy of that part of the walk. It uses the same sample numbers in both directions. Landscape previews are 640 × 360 and portrait previews are 384 × 480. The player returns to the original as soon as the requested frame is available. It only marks a picture as resting after drawing an original video frame or a full-size chapter still.
+Landscape previews are 640 × 360 and portrait previews are 384 × 480. Both preserve the original frame numbers in both directions. The player can decode an incoming preview frame as soon as the bytes through that frame arrive. It switches back to the original when available and only marks a picture as resting after drawing an original video frame or a full-size chapter still.
 
-Run `python3 production/previews.py` from the repository root with FFmpeg and ffprobe installed to rebuild these tracks after replacing the original films. The script keeps all the camera samples, checks timestamps and byte offsets, and writes [previews.js](../public/grove/previews.js). The previews use groups of 24 samples so that fewer frames need to be encoded independently.
+For a quick swipe that outruns the previews, a separate MP4 carries 88 actual frames spaced along the scroll path, including every chapter landing. The player only draws one of these frames if it lies between the visible pose and the requested one. The full previews use groups of 24 samples and the fast-scroll clips use groups of 12.
+
+After updating the films and timing profiles, run `python3 production/previews.py` with FFmpeg and ffprobe installed. It generates both sets of clips, checks the timestamps and writes the byte offsets and pose mapping to [previews.js](../public/grove/previews.js).
 
 ## Motion and framing
 

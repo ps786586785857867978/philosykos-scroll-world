@@ -17,12 +17,11 @@ class FrameTrack {
     this.fetchedThrough = new Map();
     this.progressive = !!(this.index && window.VideoDecoder && window.EncodedVideoChunk);
     if (location.protocol === 'file:') this.useVideo(url);
-    else if (defer && this.progressive) {
-      // Another full movie is still arriving on this range-capable host.
-      // Permit exact frame requests without starting a second full stream.
+    else if (defer) {
+      // Allow exact holds while the motion tracks take priority. Allocate
+      // the original buffer only on the first range or full download.
       this.deferred=true;
       this.ranges=true;
-      this.bytes=new Uint8Array(this.index.offsets.at(-1));
     } else this.download(background);
   }
 
@@ -45,7 +44,7 @@ class FrameTrack {
     this.lastProgress=performance.now();
     try {
       this.watchProgress();
-      const priority=background ? 'low' : this.preview ? 'high' : 'auto';
+      const priority=this.preview ? (background?'auto':'high') : 'low';
       const response = await fetch(this.url, {signal:this.controller.signal, priority});
       if (!response.ok) throw new Error('Film missing');
       this.ranges = response.headers.get('accept-ranges') === 'bytes';
@@ -58,6 +57,8 @@ class FrameTrack {
       }
       if (!response.body || !this.index) {
         this.useVideo(URL.createObjectURL(await response.blob()));
+        this.complete=true;
+        this.wake();
         return;
       }
       const reader = response.body.getReader();
@@ -72,6 +73,12 @@ class FrameTrack {
         this.bytes.set(value.subarray(0,n),this.received);
         this.received += n;
         this.lastProgress=performance.now();
+        // Start the following request before the last bytes arrive so network
+        // round trips do not add a pause at every file boundary.
+        if (this.preview && !this.nearlyDone && this.received>=this.bytes.length*.75) {
+          this.nearlyDone=true;
+          this.wake();
+        }
         if (this.waitUntil && this.received >= this.waitUntil) {
           this.waitUntil = 0;
           this.wake();
@@ -81,6 +88,7 @@ class FrameTrack {
       clearTimeout(this.stall);
       if (this.closed || this.video) return;
       if (this.received!==this.bytes.length) throw new Error('Film truncated');
+      this.complete=true;
       if (!this.progressive) this.playFromBlob();
       this.wake();
     } catch (e) {
@@ -98,6 +106,10 @@ class FrameTrack {
   }
 
   async prioritize(n) {
+    if (this.deferred && !this.closed) {
+      if (!this.progressive) { this.download(); return; }
+      this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
+    }
     if (!this.progressive || !this.bytes || this.closed) return;
     const group=n-n%this.span;
     const offsets=this.index.offsets;
@@ -195,8 +207,20 @@ class FrameTrack {
     v.preload='auto';
     v.muted=v.playsInline=true;
     this.watchProgress();
-    v.addEventListener('loadeddata',()=>{clearTimeout(this.stall);this.wake();});
+    // Let native browsers start at the first playable frame too. The
+    // element owns the stream on a range host, so follow its buffer.
+    const coverage=()=>{
+      if (this.closed || !this.preview || this.complete || !v.buffered.length || !v.duration) return;
+      const end=v.buffered.end(v.buffered.length-1);
+      if (end>=v.duration-.05) this.complete=true;
+      if (end>=v.duration*.75 && !this.nearlyDone) {
+        this.nearlyDone=true;
+        this.wake();
+      } else if (this.complete) this.wake();
+    };
+    v.addEventListener('loadeddata',()=>{clearTimeout(this.stall);coverage();this.wake();});
     v.addEventListener('progress',()=>{
+      coverage();
       if (!this.closed && (v.readyState<2 || this.seeking!=null)) this.watchProgress();
     });
     v.addEventListener('canplay',()=>{
@@ -224,16 +248,23 @@ class FrameTrack {
     }
     const group=n-n%this.span, offsets=this.index.offsets;
     return this.cache.has(n) || this.fetchedThrough.get(group)>n ||
-      offsets[Math.min(group+this.span,offsets.length-1)]<=this.received;
+      offsets[this.preview ? n+1 : Math.min(group+this.span,offsets.length-1)]<=this.received;
   }
 
-  decode(group) {
+  decode(group, wanted) {
     const {offsets,codec,description}=this.index;
     const fullEnd=Math.min(group+this.span,offsets.length-1);
     // At rest a range may end inside the group. All frames are I/P, so
     // the decoder never needs a later sample to reconstruct this one.
-    const end=offsets[fullEnd]<=this.received ? fullEnd : this.fetchedThrough.get(group) ?? group;
-    if (group>=0 && group<fullEnd && end<fullEnd) this.waitUntil=offsets[fullEnd];
+    let end=offsets[fullEnd]<=this.received ? fullEnd : this.fetchedThrough.get(group) ?? group;
+    if (group>=0 && group<fullEnd && end<fullEnd) {
+      // Motion clips have long groups. Draw the requested sample as soon
+      // as it arrives instead of waiting for up to 23 later samples.
+      if (this.preview && wanted!==undefined) {
+        if (offsets[wanted+1]>this.received) this.waitUntil=offsets[wanted+1];
+        else while (end<fullEnd && offsets[end+1]<=this.received) end++;
+      } else this.waitUntil=offsets[fullEnd];
+    }
     if (group<0 || group>=end || this.busy) return;
     if (this.groups.get(group)>=end) {
       // Protect the most recently used group when changing direction.
@@ -289,12 +320,12 @@ class FrameTrack {
       const frame=this.cache.get(n);
       // Entering a chapter from its far end should not require waiting
       // for the whole preview. Read one group at a time during reversal.
-      if (this.preview && this.ranges && !this.priority) {
+      if (this.preview && !this.index.poses && this.ranges && !this.priority) {
         const next=frame && direction<0 ? group-this.span : group;
         if (next>=0 && this.index.offsets[next]>this.received+160000 && !this.ready(next))
           this.prioritize(next).then(ready=>{if(ready && !this.closed)this.wake();});
       }
-      if (!frame) this.decode(group);
+      if (!frame) this.decode(group,n);
       else {
         this.decode(group);
         if (direction) this.decode(group+this.span*direction);
