@@ -33,6 +33,7 @@ class FrameTrack {
     clearTimeout(this.stall);
     this.stall = setTimeout(()=>{
       if (this.closed) return;
+      this.stalled=true;
       this.failed=true;
       this.close();
       this.wake();

@@ -195,7 +195,11 @@ function groveRoute(aspect, profiles, last=899) {
     // running full film before starting another, even after a rapid reversal.
     const defer=!preview && streaming && !previews[i]?.failed && (!motionReady ||
       (limited && clips.some(c=>c?.progressive && !c.deferred && !c.complete && !c.closed)));
-    if (tracks[i]) {
+    // A background film may have timed out while another chapter was
+    // visible. Keep its buffered preview usable on return and retry once.
+    const retry=!preview && i===legAt(frame) && previews[i]?.complete &&
+      tracks[i]?.stalled && !tracks[i].retried;
+    if (tracks[i] && !retry) {
       if (tracks[i].deferred && !defer) tracks[i].download(background);
       return;
     }
@@ -214,6 +218,7 @@ function groveRoute(aspect, profiles, last=899) {
         render(performance.now());
       } else queue();
     },defer,background);
+    tracks[i].retried=retry;
   }
 
   function startScrub() {

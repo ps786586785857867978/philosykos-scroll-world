@@ -108,6 +108,7 @@ node tests/landings.cjs
 PHONE=1 node tests/landings.cjs
 node tests/holds.cjs
 node tests/loading.cjs
+node tests/recovery.cjs
 node tests/gestures.cjs
 FAST=1 node tests/gestures.cjs
 SLOW=1 node tests/gestures.cjs
@@ -116,6 +117,8 @@ SLOW=1 node tests/gestures.cjs
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
 
 The preview check compares every lighter frame with its original and verifies their timestamps. The loading test suspends the full-size downloads after their first six samples. It checks that the player restores the original picture at each pause in both directions. It then gives the first film a larger buffer and checks that the next film starts loading early.
+
+The recovery test lets the first original time out while you are in the orchard. It checks that scrolling back still reaches the right frame in the lighter clip and that the original returns at the same position after one retry.
 
 The gesture tests start with an empty browser cache and simulate a 5 Mbps connection. They scroll directly through the scenes, pause briefly and change direction. They measure gaps between visible frames, how far the picture trails the scroll position and whether the last frame returns to full detail.
 
