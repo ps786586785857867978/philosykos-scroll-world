@@ -1,28 +1,21 @@
-/* Each movie starts on an IDR and contains only I/P frames in presentation order.
-   The packet indexes let the browser decode groups independently, six samples
-   for originals and 24 for the temporary, smaller copies. */
+/* The original MP4 files use groups of six I/P samples in presentation
+   order. Each group can be decoded independently from its keyframe. */
 class FrameTrack {
-  constructor(url, wake, defer=false, background=false) {
+  constructor(url, wake, background=false) {
     this.url = url;
     this.wake = wake;
     this.controller = new AbortController();
     this.cache = new Map();
     this.groups = new Map();
     const file=url.split('/').pop();
-    this.index = window.groveFrames?.[file] || window.grovePreviews?.[file];
-    this.span = this.index?.group || 6;
-    this.preview = !!window.grovePreviews?.[file];
+    this.index = window.groveFrames?.[file];
+    this.span = 6;
     this.reader = null;
     this.received = 0;
     this.fetchedThrough = new Map();
     this.progressive = !!(this.index && window.VideoDecoder && window.EncodedVideoChunk);
     if (location.protocol === 'file:') this.useVideo(url);
-    else if (defer) {
-      // Allow exact holds while the motion tracks take priority. Allocate
-      // the original buffer only on the first range or full download.
-      this.deferred=true;
-      this.ranges=true;
-    } else this.download(background);
+    else this.download(background);
   }
 
   get closed() { return this.controller.signal.aborted; }
@@ -40,30 +33,37 @@ class FrameTrack {
     }, 8500);
   }
 
-  // Yield the connection during a precise stop. Keep the downloaded prefix
-  // (even a partial packet) and resume at the next byte when scrolling resumes.
-  pausePreview() {
-    if (!this.preview || !this.progressive || !this.ranges || this.complete ||
-        this.closed || this.paused || !this.bytes || this.bytes.length-this.received<49152) return;
+  // A distant seek can use the connection first. Resume the sequential
+  // stream at its next byte, including any partial packet in the buffer.
+  pause() {
+    clearTimeout(this.resumeTimer);
+    this.resumeTimer=0;
+    if (!this.progressive || !this.ranges || this.complete || this.closed ||
+        this.paused || !this.bytes || this.bytes.length-this.received<49152) return;
     this.paused=true;
     clearTimeout(this.stall);
-    this.cancelPriority();
     this.transfer.abort();
   }
 
-  resumePreview() {
-    if (this.paused && !this.closed) this.download(true);
+  resume(delay=0) {
+    if (!this.paused || this.closed || this.resumeTimer || this.priority) return;
+    if (!delay) return this.download();
+    // Let consecutive seeks share the same pause instead of restarting
+    // a large transfer between individual wheel events.
+    this.resumeTimer=setTimeout(()=>{
+      this.resumeTimer=0;
+      this.resume();
+    },delay);
   }
 
   async download(background=false) {
     this.paused=false;
-    this.deferred=false;
     const transfer=this.transfer=new AbortController();
     const {signal}=transfer;
     this.lastProgress=performance.now();
     try {
       this.watchProgress();
-      const priority=this.preview ? (background?'auto':'high') : 'low';
+      const priority=background?'low':'auto';
       const resume=this.received;
       const headers=resume ? {Range:'bytes='+resume+'-'} : {};
       const response = await fetch(this.url, {signal,priority,headers});
@@ -89,6 +89,9 @@ class FrameTrack {
       }
       const reader = response.body.getReader();
       this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
+      // A seek can precede the response headers on a cold chapter. As soon
+      // as range support is known, let it bypass the sequential download.
+      if (this.ranges && (this.waitUntil>this.received || this.targetEnd>this.received)) this.wake();
       while (!this.closed) {
         const {done, value} = await reader.read();
         if (signal.aborted) return;
@@ -100,13 +103,8 @@ class FrameTrack {
         this.bytes.set(value.subarray(0,n),this.received);
         this.received += n;
         this.lastProgress=performance.now();
-        // Start the following request before the last bytes arrive so network
-        // round trips do not add a pause at every file boundary.
-        if (this.preview && !this.nearlyDone && this.received>=this.bytes.length*.75) {
-          this.nearlyDone=true;
-          this.wake();
-        }
-        if (this.waitUntil && this.received >= this.waitUntil) {
+        const reachedTarget=this.targetEnd>this.received-n && this.received>=this.targetEnd;
+        if (reachedTarget || (this.waitUntil && this.received >= this.waitUntil)) {
           this.waitUntil = 0;
           this.wake();
         }
@@ -123,23 +121,18 @@ class FrameTrack {
     }
   }
 
-  // An original can stay in range mode for the entire visit. Each entry
-  // in fetchedThrough is the first missing sample in an independent group.
-  // The main stream remains available for hosts that don't serve ranges.
+  // Store the first missing sample of each independently fetched group.
+  // This lets small forward steps reuse the same keyframe.
   cancelPriority() {
     this.priority?.controller.abort();
     this.priority=null;
   }
 
   async prioritize(n, ahead=0) {
-    if (this.deferred && !this.closed) {
-      if (!this.progressive) { this.download(); return; }
-      this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
-    }
     if (!this.progressive || !this.bytes || this.closed) return;
     const group=n-n%this.span;
     const offsets=this.index.offsets;
-    let through=this.preview ? Math.min(group+this.span,offsets.length-1) : n+1;
+    let through=n+1;
     if (ahead) {
       through=Math.min(group+ahead*this.span,offsets.length-1);
       // Stop before a previously visited group. Reversals reuse its bytes.
@@ -162,13 +155,12 @@ class FrameTrack {
     }
     this.cancelPriority();
     const arriving=performance.now()-this.lastProgress<300;
-    if (!this.ranges || (!this.deferred && arriving && offsets[group]<this.received+65536)) return;
+    if (!this.ranges || (arriving && offsets[group]<this.received+65536)) return;
     const controller=new AbortController();
     const request=this.priority={controller,group,end,ahead,start,pos:start,progress:performance.now()};
     const {signal}=controller;
-    // Give a larger original frame time to arrive alongside a preview on
-    // a 1 Mbps connection. A new scroll target still cancels it immediately.
-    const deadline=this.preview ? 5000 : Math.min(15000,Math.max(5000,1500+(end-start)/52));
+    // A large group can take several seconds on a constrained connection.
+    const deadline=Math.min(15000,Math.max(5000,1500+(end-start)/52));
     const timeout=setTimeout(()=>{
       if (this.priority?.controller===controller) {
         if (!ahead) this.ranges=false;
@@ -177,7 +169,7 @@ class FrameTrack {
     },deadline);
     try {
       const response=await fetch(this.url,{
-        headers:{Range:'bytes='+start+'-'+(end-1)}, priority:ahead?'low':'high', signal
+        headers:{Range:'bytes='+start+'-'+(end-1)}, priority:'high', signal
       });
       if (signal.aborted || this.closed) return;
       if (response.status!==206 ||
@@ -200,9 +192,9 @@ class FrameTrack {
           const first=next-next%this.span;
           this.fetchedThrough.set(first,++next);
         }
-        if (ahead && next!==before && next<through) this.wake();
+        if (next!==before && next<through) this.wake();
       }
-      if (!this.deferred && this.received<this.bytes.length) this.watchProgress();
+      if (!this.paused && this.received<this.bytes.length) this.watchProgress();
       return true;
     } catch {
       // The original stream remains authoritative if a range fails.
@@ -210,8 +202,6 @@ class FrameTrack {
     } finally {
       clearTimeout(timeout);
       if(this.priority?.controller===controller) this.priority=null;
-      if (this.deferred && !this.closed && (!this.ranges ||
-          (!signal.aborted && !ahead && !(this.fetchedThrough.get(group)>=through)))) this.download();
     }
   }
 
@@ -225,6 +215,7 @@ class FrameTrack {
 
   close() {
     this.controller.abort();
+    clearTimeout(this.resumeTimer);
     this.transfer?.abort();
     this.cancelPriority();
     this.releaseFrames();
@@ -243,7 +234,6 @@ class FrameTrack {
     this.progressive=false;
     this.releaseFrames();
     clearTimeout(this.timeout);
-    this.deferred=false;
     if (this.received===this.bytes.length) this.playFromBlob();
     else if (this.ranges) this.useVideo(this.url);
   }
@@ -266,7 +256,7 @@ class FrameTrack {
     // Let native browsers start at the first playable frame too. The
     // element owns the stream on a range host, so follow its buffer.
     const coverage=()=>{
-      if (this.closed || !this.preview || this.complete || !v.buffered.length || !v.duration) return;
+      if (this.closed || this.complete || !v.buffered.length || !v.duration) return;
       const end=v.buffered.end(v.buffered.length-1);
       if (end>=v.duration-.05) this.complete=true;
       if (end>=v.duration*.75 && !this.nearlyDone) {
@@ -368,17 +358,10 @@ class FrameTrack {
   }
 
   // Return a decoded sample synchronously or signal via wake when it is ready.
-  sample(n,direction,allowRange=true) {
+  sample(n,direction) {
     if (this.progressive) {
       const group=n-n%this.span;
       const frame=this.cache.get(n);
-      // Entering a chapter from its far end should not require waiting
-      // for the whole preview. Read one group at a time during reversal.
-      if (allowRange && this.preview && !this.paused && !this.index.poses && this.ranges && !this.priority) {
-        const next=frame && direction<0 ? group-this.span : group;
-        if (next>=0 && this.index.offsets[next]>this.received+160000 && !this.ready(next))
-          this.prioritize(next).then(ready=>{if(ready && !this.closed)this.wake();});
-      }
       if (!frame) this.decode(group,n);
       else {
         this.decode(group);

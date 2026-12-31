@@ -27,23 +27,11 @@ For any replacement film, regenerate the five posters for its orientation and th
 
 The opening still and local WOFF2 fonts take priority. The three Latin font subsets total about 53 kB. They retain the original letter outlines, spacing and layout features for the site copy. The original TTF files remain as fallbacks. The first wide clip is 15.54 MB, and the first portrait clip is 7.64 MB. A browser without WebCodecs can seek the MP4 directly on a server that supports byte ranges. Whole-file servers use a local blob.
 
-Normally the first request for moving footage is the lightweight clip at the current chapter. At 75% of each file the player can start the next request, prioritising the direction of travel. A jump changes the order.
+The [player](../player.js) uses only the original MP4s for motion. It reads the current film sequentially, decodes complete samples as they arrive and preloads nearby footage. This keeps the original resolution and camera timing throughout the walk.
 
-If the page takes more than 1.2 seconds to start the player, browsers with WebCodecs fetch the 88-frame route first. During manual scrolling, the player then loads one chapter preview at a time to leave bandwidth for an exact stop. If someone starts a guided walk before the smaller file is 75% complete, the player cancels that download to give the chapter clip priority.
+On servers that support HTTP byte ranges, the player can jump to an unbuffered position. The packet index identifies the preceding keyframe and the last byte of the requested sample. Since the films contain no B-frames, WebCodecs can reconstruct the exact frame at a stop without waiting for later samples. On servers without range support, the sequential download must reach the requested position.
 
-On a host that advertises byte ranges, WebCodecs can keep the original films on the server and fetch only the parts near the current view. Once the previews are buffered, the player looks ahead in the direction of travel by up to five groups of six samples. If the previews took over 1.8 seconds, it limits that window to two groups. Fast scrolling can skip over groups entirely. The player keeps downloaded samples available for reversals during the same visit and screen orientation.
-
-After 65 ms without a change of scroll target, [the player](../player.js) can start an exact request while the camera is still easing to a stop. The packet index identifies the preceding keyframe and the last byte of the target sample. Because the films contain no B-frames, the decoder can display that sample without later packets. The player checks the HTTP 206 response, reuses any complete samples from the same group and requests only the missing bytes. It can suspend competing preview transfers, then resume them at the next byte. Moving again cancels obsolete work.
-
-If the server ignores range requests, the player falls back to sequential downloads. That path can preload the following film after 32 camera positions if it has enough buffered footage. Delivery time still depends on bandwidth. The original films, keyframes, colour, resolution and timeline are unchanged.
-
-### Lighter video during buffering
-
-Landscape previews are 640 × 360 and portrait previews are 384 × 480. Both preserve the original frame numbers in both directions. The player can decode an incoming preview frame as soon as the bytes through that frame arrive. It switches back to the original when available and only marks a picture as resting after drawing an original video frame or a full-size chapter still.
-
-For a quick swipe that outruns the previews, a separate MP4 carries 88 actual frames spaced along the scroll path, including every chapter landing. The player only draws one of these frames if it lies between the visible pose and the requested one. The full previews use groups of 24 samples and the fast-scroll clips use groups of 12.
-
-After updating the films and timing profiles, run `python3 production/previews.py` with FFmpeg and ffprobe installed. It generates both sets of clips, checks the timestamps and writes the byte offsets and pose mapping to [previews.js](../public/grove/previews.js).
+On a slow connection, the player may hold the last picture while the next frame downloads. The five full-size stills provide the opening view, chapter landings and reduced-motion mode.
 
 ## Motion and framing
 

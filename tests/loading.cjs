@@ -1,9 +1,10 @@
-/* Hold back almost the entire full-size MP4. The preview can move, but
-   the original byte ranges must supply each intermediate resting frame. */
+/* Suspend each original after six samples. Exercise byte-range recovery,
+   adjacent forward and reverse seeks, then repeat with a safe preload lead. */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
+const {monitor,seek,held}=require('./stops.cjs');
 const site=process.env.SITE_URL || 'http://127.0.0.1:4189/';
 const media=path.join(__dirname,'..','public','grove');
 
@@ -12,103 +13,100 @@ const media=path.join(__dirname,'..','public','grove');
   try {
     for(const [width,height] of [[1440,900],[390,844]]){
       const page=await browser.newPage({viewport:{width,height}});
-      const errors=[];
-      page.on('pageerror',e=>errors.push(String(e)));
-      // Pause the stream after one group, then repeat with a safe lead.
+      const guard=await monitor(page);
       await page.addInitScript(()=>{
         const request=window.fetch;
         window.movies=[];
         window.ranges=[];
-        window.previewFrames=0;
+        window.resumes=[];
         window.fetch=async (url,options={})=>{
-          // Simulate a host that doesn't advertise ranges on the previews.
-          // This exercises the sequential fallback on a range server too.
-          if (url.endsWith('-lite.mp4')) {
-            const response=await request(url,options);
-            return new Response(response.body,{headers:{'content-type':'video/mp4'}});
-          }
           if (!String(url).endsWith('.mp4')) return request(url,options);
           const file=url.split('/').pop();
           const offsets=groveFrames[file].offsets;
-          const range=options.headers?.Range;
-          if (range) {
-            ranges.push([file,range]);
-            // Let the smaller film reach the canvas before the original
-            // samples arrive, even on a very fast development server.
-            if (ranges.length===1) await new Promise(resolve=>setTimeout(resolve,450));
-            return request(url,options);
+          const range=new Headers(options.headers).get('range');
+          if (range && !range.endsWith('-')) {
+            // Delay the first jump so that the last image has to survive a wait.
+            if (!ranges.length) await new Promise(resolve=>setTimeout(resolve,300));
+            const response=await request(url,options);
+            if(response.status===206)ranges.push([file,...range.slice(6).split('-').map(Number)]);
+            return response;
           }
-          movies.push(file);
+          // A resumed whole download must continue from its actual prefix.
+          // Keep this stream open but do not deliver any more samples.
           const lead=sessionStorage.getItem('buffered') ? 162 : 6;
-          const data=await request(url,{headers:{Range:'bytes=0-'+(offsets[lead]-1)}});
-          const bytes=new Uint8Array(await data.arrayBuffer());
+          const end=offsets[lead];
+          const headers={'accept-ranges':'bytes','content-type':'video/mp4'};
+          let bytes;
+          if(range){
+            resumes.push([file,range,'bytes='+end+'-']);
+            headers['content-range']='bytes '+end+'-'+(offsets.at(-1)-1)+'/'+offsets.at(-1);
+          }else{
+            movies.push(file);
+            const first=await request(url,{headers:{Range:'bytes=0-'+(end-1)},signal:options.signal});
+            bytes=new Uint8Array(await first.arrayBuffer());
+          }
           return new Response(new ReadableStream({
-            start(controller){controller.enqueue(bytes);}
-          }),{headers:{'accept-ranges':'bytes','content-type':'video/mp4'}});
-        };
-        const draw=CanvasRenderingContext2D.prototype.drawImage;
-        CanvasRenderingContext2D.prototype.drawImage=function(image,...rest){
-          draw.call(this,image,...rest);
-          if (image.displayWidth===640 || image.displayWidth===384) previewFrames++;
-          window.sample=image instanceof VideoFrame ? Math.round(image.timestamp*30/1e6) : null;
+            start(controller){
+              if(bytes)controller.enqueue(bytes);
+              options.signal?.addEventListener('abort',()=>controller.error(options.signal.reason),{once:true});
+            }
+          }),{status:range?206:200,headers});
         };
       });
-      // Serve ranges locally even on a plain Python development server.
+      // Supply the actual encoded packets even on a development server
+      // that does not support ranges.
+      const files=new Map();
       await page.route('**/*.mp4',async route=>{
         const file=path.basename(new URL(route.request().url()).pathname);
-        if (file.endsWith('-lite.mp4')) return route.continue();
-        const bytes=fs.readFileSync(path.join(media,file));
         const match=/^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range);
-        assert(match);
+        if (!match||!/^[1-4](-p)?\.mp4$/.test(file))return route.abort();
+        if (!files.has(file)) files.set(file,fs.readFileSync(path.join(media,file)));
+        const bytes=files.get(file);
         const [,start,end]=match.map(Number);
+        if(start>end||end>=bytes.length)return route.fulfill({status:416});
         await route.fulfill({status:206,headers:{
           'Content-Type':'video/mp4','Accept-Ranges':'bytes',
           'Content-Range':'bytes '+start+'-'+end+'/'+bytes.length
         },body:bytes.subarray(start,end+1)});
       });
       await page.goto(site);
-      const held=n=>page.waitForFunction(n=>document.querySelector('#view.resting')?.dataset.frame==n,n,{timeout:5000});
-      await held(0);
+      await held(page,0);
       const suffix=width<height?'-p.mp4':'.mp4';
-      for(const frame of [7,68,45,46,47,218,391,458,632,819,899,632,218,0]){
-        const [file,n,range]=await page.evaluate(([frame,suffix])=>{
+      for(const frame of [7,68,45,46,47,46,45,218,391,458,632,819,899,632,218,0]){
+        await seek(page,frame);
+        await held(page,frame);
+        const seen=await page.evaluate(([frame,suffix])=>{
           const leg=[0,218,391,632].findLastIndex(stop=>stop<=frame);
           const file=(leg+1)+suffix;
           const {times}=groveFrames, offsets=groveFrames[file].offsets;
           const n=times.indexOf(frame)-times.indexOf([0,218,391,632][leg]);
-          // Frames 45, 46 and 47 share a group. The second and third
-          // requests must not transfer the keyframe again.
-          const start=(frame===46 || frame===47) ? n : n-n%6;
-          const range='bytes='+offsets[start]+'-'+(offsets[n+1]-1);
-          const distance=groveRoute(innerWidth/innerHeight,groveMotion).distance(frame);
-          scrollTo(0,distance*(document.documentElement.scrollHeight-innerHeight)/899);
-          return [file,n,range];
+          const served=ranges.some(([name,a,b])=>name===file&&a<=offsets[n]&&b>=offsets[n+1]-1);
+          const key=offsets[times.indexOf(45)];
+          const repeats=ranges.filter(([name,a,b])=>name===file && a<=key && b>=key).length;
+          return {n,served,repeats,sample:audit.last.n};
         },[frame,suffix]);
-        await held(frame);
-        const seen=await page.evaluate(()=>({movies,ranges,sample,quality:document.querySelector('#view').dataset.quality}));
-        if (frame===68) assert.deepEqual(seen.movies,['1'+suffix],'early neighbour download');
-        assert.equal(seen.quality,'original','preview remained at rest');
-        if ([0,218,391,632,899].includes(frame) && seen.sample===null) continue;
-        assert.equal(seen.sample,n,'wrong video sample at '+frame);
-        if(n>=6)assert(seen.ranges.some(([name,bytes])=>name===file&&bytes===range),'wrong byte range');
+        assert.equal(seen.sample,seen.n,'Wrong original sample at '+frame);
+        if(seen.n>=6)assert(seen.served,'Missing original byte range at '+frame);
+        // A single group may be fetched up front or extended one packet at a time.
+        if(frame>=45&&frame<=47)assert.equal(seen.repeats,1,'Redownloaded the shared keyframe');
       }
-      assert(await page.evaluate(()=>previewFrames>0),'buffering never showed the lighter film');
+      const {resumes,ranges}=await page.evaluate(()=>({resumes,ranges}));
+      for(const [name,actual,expected] of resumes)assert.equal(actual,expected,'Resume offset for '+name);
+      assert(ranges.length>0,'Expected at least one original range');
+      await guard.check();
       await page.evaluate(()=>sessionStorage.setItem('buffered','1'));
       await page.reload();
-      await held(0);
-      for (const n of [32,33]) {
-        await page.evaluate(n=>{
-          const along=groveRoute(innerWidth/innerHeight,groveMotion).distance(n);
-          scrollTo(0,along*(document.documentElement.scrollHeight-innerHeight)/899);
-        },n);
-        await held(n);
-        const files=await page.evaluate(()=>movies);
-        assert.deepEqual(files,n===32?['1'+suffix]:['1'+suffix,'2'+suffix],
-            'start the next film just after 32 poses when the current one is ahead');
+      await held(page,0);
+      for(const n of [32,33]){
+        await seek(page,n);
+        await held(page,n);
+        const names=await page.evaluate(()=>movies);
+        assert.deepEqual(names,n===32?['1'+suffix]:['1'+suffix,'2'+suffix],
+          'Start the next original just after 32 poses when the current film is ahead');
       }
-      assert.deepEqual(errors,[]);
-      console.log(width,'exact samples with suspended streams and early preload with partial buffer');
+      await guard.check();
+      console.log(width,'original samples, seamless reversals,',ranges.length,'ranges,',resumes.length,'resumes and early preload passed');
       await page.close();
     }
-  }finally {await browser.close();}
+  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
