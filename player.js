@@ -40,15 +40,40 @@ class FrameTrack {
     }, 8500);
   }
 
+  // Yield the connection during a precise stop. Keep the downloaded prefix
+  // (even a partial packet) and resume at the next byte when scrolling resumes.
+  pausePreview() {
+    if (!this.preview || !this.progressive || !this.ranges || this.complete ||
+        this.closed || this.paused || !this.bytes || this.bytes.length-this.received<49152) return;
+    this.paused=true;
+    clearTimeout(this.stall);
+    this.cancelPriority();
+    this.transfer.abort();
+  }
+
+  resumePreview() {
+    if (this.paused && !this.closed) this.download(true);
+  }
+
   async download(background=false) {
+    this.paused=false;
     this.deferred=false;
+    const transfer=this.transfer=new AbortController();
+    const {signal}=transfer;
     this.lastProgress=performance.now();
     try {
       this.watchProgress();
       const priority=this.preview ? (background?'auto':'high') : 'low';
-      const response = await fetch(this.url, {signal:this.controller.signal, priority});
+      const resume=this.received;
+      const headers=resume ? {Range:'bytes='+resume+'-'} : {};
+      const response = await fetch(this.url, {signal,priority,headers});
+      if (signal.aborted) return;
       if (!response.ok) throw new Error('Film missing');
-      this.ranges = response.headers.get('accept-ranges') === 'bytes';
+      if (resume && response.status===206 &&
+          !response.headers.get('content-range')?.startsWith('bytes '+resume+'-'))
+        throw new Error('Incorrect resume offset');
+      if (resume && response.status===200) this.received=0;
+      this.ranges = response.status===206 || (!resume && response.headers.get('accept-ranges') === 'bytes');
       if (!this.progressive && this.ranges) {
         // The native player can seek the original HTTP file directly.
         // Whole-file hosts still need the local blob below.
@@ -66,6 +91,7 @@ class FrameTrack {
       this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
       while (!this.closed) {
         const {done, value} = await reader.read();
+        if (signal.aborted) return;
         if (done) break;
         if (this.closed || this.video) return;
         this.watchProgress();
@@ -93,20 +119,19 @@ class FrameTrack {
       if (!this.progressive) this.playFromBlob();
       this.wake();
     } catch (e) {
-      if (!this.closed) {this.failed=true;this.close();this.wake();}
+      if (!this.closed && !signal.aborted) {this.failed=true;this.close();this.wake();}
     }
   }
 
-  // The main stream fills the file in order. A scrub that outruns it
-  // needs only the samples from the independent IDR through the target.
-  // One extra request per track at most. Keep sequential playback intact
-  // when the server ignores ranges or the exact bytes are already near.
+  // An original can stay in range mode for the entire visit. Each entry
+  // in fetchedThrough is the first missing sample in an independent group.
+  // The main stream remains available for hosts that don't serve ranges.
   cancelPriority() {
     this.priority?.controller.abort();
     this.priority=null;
   }
 
-  async prioritize(n) {
+  async prioritize(n, ahead=0) {
     if (this.deferred && !this.closed) {
       if (!this.progressive) { this.download(); return; }
       this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
@@ -114,53 +139,79 @@ class FrameTrack {
     if (!this.progressive || !this.bytes || this.closed) return;
     const group=n-n%this.span;
     const offsets=this.index.offsets;
-    const through=this.preview ? Math.min(group+this.span,offsets.length-1) : n+1;
-    const start=offsets[group], end=offsets[through];
-    if (this.priority?.group===group) return;
-    this.cancelPriority();
+    let through=this.preview ? Math.min(group+this.span,offsets.length-1) : n+1;
+    if (ahead) {
+      through=Math.min(group+ahead*this.span,offsets.length-1);
+      // Stop before a previously visited group. Reversals reuse its bytes.
+      for (let k=group+this.span;k<through;k+=this.span)
+        if (this.fetchedThrough.has(k)) {through=k;break;}
+    }
+    const end=offsets[through];
     if (this.fetchedThrough.get(group)>=through) return true;
     if (end<=this.received) {
       this.fetchedThrough.set(group,through);
       return true;
     }
+    // Adjacent stops often share a keyframe. Fetch only the missing tail.
+    const start=Math.max(this.received,offsets[this.fetchedThrough.get(group) ?? group]);
+    const pending=this.priority;
+    if (pending) {
+      const covered=pending.group<=group && pending.end>=end;
+      const arriving=pending.pos>=start && performance.now()-pending.progress<350;
+      if (ahead || (covered && (!pending.ahead || arriving))) return;
+    }
+    this.cancelPriority();
     const arriving=performance.now()-this.lastProgress<300;
-    if (!this.ranges || (!this.deferred && arriving && start<this.received+65536)) return;
+    if (!this.ranges || (!this.deferred && arriving && offsets[group]<this.received+65536)) return;
     const controller=new AbortController();
-    this.priority={controller,group,end};
+    const request=this.priority={controller,group,end,ahead,start,pos:start,progress:performance.now()};
     const {signal}=controller;
     // Give a larger original frame time to arrive alongside a preview on
     // a 1 Mbps connection. A new scroll target still cancels it immediately.
     const deadline=this.preview ? 5000 : Math.min(15000,Math.max(5000,1500+(end-start)/52));
     const timeout=setTimeout(()=>{
       if (this.priority?.controller===controller) {
-        this.ranges=false;
+        if (!ahead) this.ranges=false;
         controller.abort();
       }
     },deadline);
     try {
       const response=await fetch(this.url,{
-        headers:{Range:'bytes='+start+'-'+(end-1)}, priority:'high', signal
+        headers:{Range:'bytes='+start+'-'+(end-1)}, priority:ahead?'low':'high', signal
       });
+      if (signal.aborted || this.closed) return;
       if (response.status!==206 ||
           !response.headers.get('content-range')?.startsWith('bytes '+start+'-'+(end-1)+'/')) {
         this.ranges=false;
         controller.abort();
         return;
       }
-      const bytes=new Uint8Array(await response.arrayBuffer());
-      if (signal.aborted || this.closed || !this.progressive || bytes.length!==end-start) return;
-      this.bytes.set(bytes,start);
-      this.fetchedThrough.set(group,through);
+      const reader=response.body.getReader();
+      let pos=start, next=this.fetchedThrough.get(group) ?? group;
+      while (pos<end) {
+        const {done,value}=await reader.read();
+        if (done || signal.aborted || this.closed || !this.progressive || pos+value.length>end) return;
+        this.bytes.set(value,pos);
+        pos+=value.length;
+        request.pos=pos;
+        request.progress=performance.now();
+        const before=next;
+        while (next<through && offsets[next+1]<=pos) {
+          const first=next-next%this.span;
+          this.fetchedThrough.set(first,++next);
+        }
+        if (ahead && next!==before && next<through) this.wake();
+      }
       if (!this.deferred && this.received<this.bytes.length) this.watchProgress();
       return true;
     } catch {
       // The original stream remains authoritative if a range fails.
-      if (!signal.aborted) this.ranges=false;
+      if (!signal.aborted && !ahead) this.ranges=false;
     } finally {
       clearTimeout(timeout);
       if(this.priority?.controller===controller) this.priority=null;
       if (this.deferred && !this.closed && (!this.ranges ||
-          (!signal.aborted && !(this.fetchedThrough.get(group)>=through)))) this.download();
+          (!signal.aborted && !ahead && !(this.fetchedThrough.get(group)>=through)))) this.download();
     }
   }
 
@@ -174,6 +225,7 @@ class FrameTrack {
 
   close() {
     this.controller.abort();
+    this.transfer?.abort();
     this.cancelPriority();
     this.releaseFrames();
     clearTimeout(this.timeout);
@@ -251,8 +303,7 @@ class FrameTrack {
       return false;
     }
     const group=n-n%this.span, offsets=this.index.offsets;
-    return this.cache.has(n) || this.fetchedThrough.get(group)>n ||
-      offsets[this.preview ? n+1 : Math.min(group+this.span,offsets.length-1)]<=this.received;
+    return this.cache.has(n) || this.fetchedThrough.get(group)>n || offsets[n+1]<=this.received;
   }
 
   decode(group, wanted) {
@@ -262,9 +313,8 @@ class FrameTrack {
     // the decoder never needs a later sample to reconstruct this one.
     let end=offsets[fullEnd]<=this.received ? fullEnd : this.fetchedThrough.get(group) ?? group;
     if (group>=0 && group<fullEnd && end<fullEnd) {
-      // Motion clips have long groups. Draw the requested sample as soon
-      // as it arrives instead of waiting for up to 23 later samples.
-      if (this.preview && wanted!==undefined) {
+      // Draw the requested sample as soon as its final byte arrives.
+      if (wanted!==undefined) {
         if (offsets[wanted+1]>this.received) this.waitUntil=offsets[wanted+1];
         else while (end<fullEnd && offsets[end+1]<=this.received) end++;
       } else this.waitUntil=offsets[fullEnd];
@@ -324,7 +374,7 @@ class FrameTrack {
       const frame=this.cache.get(n);
       // Entering a chapter from its far end should not require waiting
       // for the whole preview. Read one group at a time during reversal.
-      if (allowRange && this.preview && !this.index.poses && this.ranges && !this.priority) {
+      if (allowRange && this.preview && !this.paused && !this.index.poses && this.ranges && !this.priority) {
         const next=frame && direction<0 ? group-this.span : group;
         if (next>=0 && this.index.offsets[next]>this.received+160000 && !this.ready(next))
           this.prioritize(next).then(ready=>{if(ready && !this.closed)this.wake();});

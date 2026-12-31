@@ -55,11 +55,11 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 
 1. [script.js](script.js) uses [motion.js](public/grove/motion.js) to map scroll distance to positions 0–899. The player gives more scroll distance to frames with more visible movement, especially on the turn toward the old tree. Manual scrolling and chapter navigation follow the same curve in both directions.
 2. [frames.js](public/grove/frames.js) lists 900 whole positions and 360 additional samples near the stops. Each pair of adjacent MP4s shares an endpoint. The player displays it once and keeps the text, framing and progress indicator in sync with the picture.
-3. [player.js](player.js) streams the current file, decodes nearby groups of six samples with WebCodecs and retains the last picture while the next is loading. Native HTML video handles browsers without WebCodecs. At 30 encoded samples per second, the native seek time is the local sample index divided by 30, with a small offset into the frame.
-4. The opening poster and small WOFF2 fonts load first. The player buffers the four lightweight clips for the current screen orientation before downloading the large films in full. An exact frame for a pause can take priority at any time. Reduced motion uses five stills with the same controls and no video requests.
+3. [player.js](player.js) uses WebCodecs to decode nearby groups of up to six samples. It keeps the last picture visible until the next is ready. Browsers without WebCodecs use native HTML video. At 30 encoded samples per second, the native seek time is the local sample index divided by 30, with a small offset into the frame.
+4. The opening poster and small WOFF2 fonts load first. The four lightweight clips cover the whole walk. On GitHub Pages, browsers with WebCodecs can download short sections of the original video around the camera and reuse them when you scroll back. Reduced motion uses five stills with the same controls and no video requests.
 5. When movement stops, the canvas holds one frame. A light sharpening filter compensates for browser scaling at any stop, including pauses between chapters. The original depth of field remains visible in the background.
 
-| Delivery | Resolution | Four silent H.264 files | Fallback |
+| Delivery | Resolution | Size of all four original films | Fallback |
 | --- | --- | ---: | --- |
 | Landscape | 1600 × 900 | 70.5 MB | Five WebP stills |
 | Portrait and square | 720 × 900 | 32.3 MB | Five WebP stills |
@@ -68,7 +68,9 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 
 On a first visit, the player can **use a lighter video while the original buffers, then switch back to the original**. The four lightweight clips total 4.5 MB for landscape or 3.8 MB for portrait. They cover the entire route so the opening film doesn't hold up the later scenes. Both versions share the same camera positions. The picture can look softer until the original catches up.
 
-Each chapter has a full-size still for its landing. If you stop between chapters, the player can [request the original frame for that exact position](production/README.md#loading-on-a-slow-connection) without waiting for the entire film to download.
+Each chapter has a full-size still for its landing. For a pause between chapters, the player [requests just the missing bytes for that exact frame](production/README.md#loading-on-a-slow-connection) as the camera settles. It can pause preview downloads and resume them from the same byte. Nearby stops often share a keyframe, so a small adjustment may need only one extra sample.
+
+The amount transferred depends on where you go, how long you stay and which frames are already buffered. A new stop can still take time to reach full detail on a slow connection. Browsers without WebCodecs and servers without byte ranges may load whole films.
 
 If the page loads slowly or you scroll faster than the clips arrive, the player can use a smaller file with 88 frames from across the walk. This lets you keep moving in either direction while the regular clips load. Motion can look less fluid during that time. The extra file adds about 0.7 MB for landscape or 0.6 MB for portrait only when needed.
 
@@ -112,6 +114,8 @@ node tests/recovery.cjs
 node tests/gestures.cjs
 FAST=1 node tests/gestures.cjs
 SLOW=1 node tests/gestures.cjs
+node tests/stops.cjs
+PHONE=1 node tests/stops.cjs
 ```
 
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
@@ -122,4 +126,4 @@ The recovery test lets the first original time out while you are in the orchard.
 
 The gesture tests start with an empty browser cache and simulate a 5 Mbps connection. They scroll directly through the scenes, pause briefly and change direction. They measure gaps between visible frames, how far the picture trails the scroll position and whether the last frame returns to full detail.
 
-The `SLOW=1` test uses 1 Mbps and checks that the smaller file covering all four scenes loads first. For this test use a server that supports HTTP byte ranges, such as GitHub Pages. Set `SITE_URL` to the URL of that deployment.
+The `SLOW=1` gesture test uses 1 Mbps and checks that the smaller file covering all four scenes loads first. The stop test measures nine pauses from the last scroll input to the sharp original, checking the decoded width, frame number and byte requests. Its default speed is 5 Mbps. Set `MBPS=1` or `MBPS=15` to try other speeds. For these tests set `SITE_URL` to a server that supports HTTP byte ranges, such as the live GitHub Pages deployment.

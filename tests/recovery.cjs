@@ -14,6 +14,9 @@ const site=process.env.SITE_URL || 'http://127.0.0.1:4189/';
     window.tried=0;
     window.dropped=false;
     window.fetch=(url,options={})=>{
+      // Exercise the fallback for a host without advertised range support.
+      if(url.endsWith('-lite.mp4')) return request(url,options).then(response=>
+        new Response(response.body,{headers:{'content-type':'video/mp4'}}));
       if(url.endsWith('/1.mp4') && !options.headers?.Range){
         if(++tried===1) return new Promise((resolve,reject)=>{
           options.signal.addEventListener('abort',()=>{window.dropped=true; reject(options.signal.reason)});

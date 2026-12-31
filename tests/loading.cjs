@@ -21,7 +21,13 @@ const media=path.join(__dirname,'..','public','grove');
         window.ranges=[];
         window.previewFrames=0;
         window.fetch=async (url,options={})=>{
-          if (!String(url).endsWith('.mp4') || url.endsWith('-lite.mp4')) return request(url,options);
+          // Simulate a host that doesn't advertise ranges on the previews.
+          // This exercises the sequential fallback on a range server too.
+          if (url.endsWith('-lite.mp4')) {
+            const response=await request(url,options);
+            return new Response(response.body,{headers:{'content-type':'video/mp4'}});
+          }
+          if (!String(url).endsWith('.mp4')) return request(url,options);
           const file=url.split('/').pop();
           const offsets=groveFrames[file].offsets;
           const range=options.headers?.Range;
@@ -70,7 +76,9 @@ const media=path.join(__dirname,'..','public','grove');
           const file=(leg+1)+suffix;
           const {times}=groveFrames, offsets=groveFrames[file].offsets;
           const n=times.indexOf(frame)-times.indexOf([0,218,391,632][leg]);
-          const start=n-n%6;
+          // Frames 45, 46 and 47 share a group. The second and third
+          // requests must not transfer the keyframe again.
+          const start=(frame===46 || frame===47) ? n : n-n%6;
           const range='bytes='+offsets[start]+'-'+(offsets[n+1]-1);
           const distance=groveRoute(innerWidth/innerHeight,groveMotion).distance(frame);
           scrollTo(0,distance*(document.documentElement.scrollHeight-innerHeight)/899);

@@ -110,7 +110,7 @@ function groveRoute(aspect, profiles, last=899) {
 
   // Keep the exact decoded image. A small edge correction offsets browser
   // scaling when stationary, without crossfading or replacing the frame.
-  let detailTimer;
+  let detailTimer, targetChanged=0;
   function scheduleDetail() {
     clearTimeout(detailTimer);
     if (flight || showingPreview || canvas.classList.contains('resting')) return;
@@ -118,7 +118,7 @@ function groveRoute(aspect, profiles, last=899) {
     else detailTimer=setTimeout(()=>{
       if (!flight && waiting===null && painted===frame && !showingPreview)
         canvas.classList.add('resting');
-    },150);
+    },Math.max(0,90-(performance.now()-targetChanged)));
   }
   function updateStory(actual) {
     canvas.classList.remove('resting');
@@ -191,9 +191,10 @@ function groveRoute(aspect, profiles, last=899) {
   function load(i,preview=false,background=false) {
     const tracks=preview ? previews : clips;
     if (i<0 || i>=4 || stillMode()) return;
-    // On a slow connection reserve bandwidth for exact holds. Finish a
-    // running full film before starting another, even after a rapid reversal.
-    const defer=!preview && streaming && !previews[i]?.failed && (!motionReady ||
+    // On range hosts, keep the full films on the server. Bring in just the
+    // original samples needed at this position and a short look-ahead.
+    const ranged=previews[i]?.progressive && previews[i].ranges;
+    const defer=!preview && streaming && !previews[i]?.failed && (ranged || !motionReady ||
       (limited && clips.some(c=>c?.progressive && !c.deferred && !c.complete && !c.closed)));
     // A background film may have timed out while another chapter was
     // visible. Keep its buffered preview usable on return and retry once.
@@ -205,6 +206,7 @@ function groveRoute(aspect, profiles, last=899) {
     }
     // The compact route already covers reversals. Keep bandwidth available
     // for the original frame when scrolling stops on a slow connection.
+    if (preview && pausedFor!==null) return;
     if (preview && slowStart && !flight && scrub?.complete &&
         previews.some(c=>c && !c.failed && !c.complete)) return;
     const file=preview ? src(i,'mp4').replace('.mp4','-lite.mp4') : src(i,'mp4');
@@ -230,7 +232,7 @@ function groveRoute(aspect, profiles, last=899) {
   // occupy the connection. Start at the current chapter, then work outwards
   // in the direction of travel. A jump immediately promotes its destination.
   function primeMotion(dest) {
-    if (!streaming || motionReady) return;
+    if (!streaming || motionReady || pausedFor!==null) return;
     if (!motionStart) {
       motionStart=performance.now();
       if (slowStart) startScrub();
@@ -296,30 +298,87 @@ function groveRoute(aspect, profiles, last=899) {
     if(c?.progressive && !c.failed) c.decode(n-n%c.span);
   }
 
+  // Keep original detail around the camera without downloading every
+  // intervening chapter. A fast flick uses the already buffered motion.
+  let travelDirection=1, idleWarm=0, stride=0;
+  function warmNearby(clip,n) {
+    if (!motionReady || !clip.deferred || !clip.progressive || !clip.ranges ||
+        clip.priority || clip.failed || clip.closed) return;
+    const now=performance.now();
+    const resting=!flight && painted===frame && !showingPreview;
+    if (resting && now-targetChanged<300) {
+      if (!idleWarm) idleWarm=setTimeout(()=>{idleWarm=0;queue();},310-(now-targetChanged));
+      return;
+    }
+    if (!resting && !flight && (stride>(limited ? .025 : .13) || now-targetChanged>60)) return;
+    const span=clip.span, count=clip.index.offsets.length-1;
+    // A small head start on slower connections, up to 30 samples on fast ones.
+    const groups=limited ? 2 : 5;
+    const current=n-n%span, back=travelDirection<0 || frame===last;
+    const start=back ? Math.max(0,current-(groups-1)*span) : current;
+    const end=Math.min(count,back ? current+span : current+groups*span);
+    for (let k=start;k<end;k+=span) {
+      if (clip.ready(Math.min(count,k+span)-1)) continue;
+      clip.prioritize(k,Math.ceil((end-k)/span)).then(ok=>{if(ok && !clip.closed) queue();});
+      return;
+    }
+  }
+
   // When the user has stopped on an unloaded frame, give its original
   // keyframe group priority over the intervening download. A normal
   // decode, a continuous scroll or a chapter animation keeps its easing.
-  let seekTimer=0, seekTarget=null;
-  function cancelSeek() {
+  let seekTimer=0, seekTarget=null, seekID=0, resumeTimer=0;
+  let pausedFor=null;
+  function resumeMotion() {
+    if (pausedFor===null) return;
+    pausedFor=null;
+    clearTimeout(resumeTimer);
+    for (const track of [...previews,scrub]) track?.resumePreview();
+  }
+  function cancelSeek(next) {
+    seekID++;
     clearTimeout(seekTimer);
-    if (seekTarget!==null) clips[legAt(seekTarget)]?.cancelPriority();
+    resumeMotion();
+    if (seekTarget!==null) {
+      const dest=legAt(seekTarget), clip=clips[dest];
+      const n=next==null || legAt(next)!==dest ? -1 : indexAt(next)-base[dest];
+      if (clip?.priority && !clip.priority.ahead &&
+          (n<0 || clip.priority.group!==n-n%clip.span)) clip.cancelPriority();
+    }
     seekTarget=null;
   }
   function seekOnPause() {
     if (flight || seekTarget===frame) return;
-    const target=seekTarget=frame;
+    const target=seekTarget=frame, id=++seekID;
     seekTimer=setTimeout(async ()=>{
       if (flight || target!==frame || (painted===frame && !showingPreview)) return;
       const dest=legAt(frame), clip=clips[dest];
       if (!clip || clip.failed) return;
       const n=indexAt(frame)-base[dest];
+      if (clip.ready(n)) {queue();return;}
       // Draw any arriving intermediate poses while the range is in
       // flight. Ignore stale results after reversing or changing layout.
+      const group=n-n%clip.span;
+      if (!motionReady && clip.deferred && clip.progressive && clip.ranges &&
+          !clip.fetchedThrough.has(group)) {
+        pausedFor=id;
+        for (const track of [...previews,scrub]) track?.pausePreview();
+        // Avoid starving a moving fallback if the server doesn't respond.
+        resumeTimer=setTimeout(function checkProgress(){
+          if (pausedFor!==id) return;
+          const req=clip.priority;
+          if (!req || req.pos===req.start || performance.now()-req.progress>400) resumeMotion();
+          else resumeTimer=setTimeout(checkProgress,450);
+        },450);
+      }
       const available=await clip.prioritize(n);
-      if (flight || frame!==target || seekTarget!==target || (painted===frame && !showingPreview) || clip.closed) return;
+      if (pausedFor===id) resumeMotion();
+      if (id!==seekID || flight || frame!==target || seekTarget!==target || (painted===frame && !showingPreview) || clip.closed) return;
       if (available || (clip.video && clip.ranges && clip.video.readyState<2)) {
-        waiting=frame;
-        settle();
+        if (painted===frame || performance.now()-targetChanged>190 || !previews[dest]?.ready(n)) {
+          waiting=frame;
+          settle();
+        }
         queue();
       } else if (clip.ranges===undefined || (clip.progressive && !available)) {
         // The destination may be close to the head of the new stream
@@ -327,7 +386,7 @@ function groveRoute(aspect, profiles, last=899) {
         seekTarget=null;
         seekOnPause();
       }
-    },motionReady ? 140 : clips[legAt(target)]?.progressive ? 240 : 500);
+    },clips[legAt(target)]?.progressive ? 65 : 240);
   }
 
   let loadNotice=0;
@@ -378,8 +437,18 @@ function groveRoute(aspect, profiles, last=899) {
       scrollTo(0,height*fraction(requested===null ? frame : stops[requested]));
     }
     travelHeight=height;
-    frame=guidedFrame ?? frameAt();
-    if (seekTarget!==null && (flight || frame!==seekTarget || (painted===frame && !showingPreview))) cancelSeek();
+    const nextFrame=guidedFrame ?? frameAt();
+    if (frame!==nextFrame) {
+      const time=performance.now();
+      const step=indexAt(nextFrame)-indexAt(frame);
+      travelDirection=step<0 ? -1 : 1;
+      stride=Math.abs(step)/Math.max(8,Math.min(80,time-targetChanged));
+      targetChanged=time;
+      clearTimeout(idleWarm);
+      idleWarm=0;
+    }
+    frame=nextFrame;
+    if (seekTarget!==null && (flight || frame!==seekTarget || (painted===frame && !showingPreview))) cancelSeek(frame);
     if (stillMode()) { poster(nearest(frame));return; }
 
     const dest=legAt(frame);
@@ -388,6 +457,16 @@ function groveRoute(aspect, profiles, last=899) {
     // Warm the next leg after 32 poses, and the previous one inside the
     // first 80. Leave the bandwidth to the active film if it is catching up.
     const activeClip=clips[dest];
+    const local=indexAt(frame)-base[dest];
+    if (motionReady && activeClip.deferred) {
+      for (const other of clips) {
+        if (other!==activeClip && other?.priority?.ahead) other.cancelPriority();
+      }
+      warmNearby(activeClip,local);
+    }
+    // Start the network request while the camera is easing into the stop.
+    if (!flight && streaming && requested===null && activeClip.progressive &&
+        !activeClip.failed && !activeClip.ready(local)) seekOnPause();
     const loaded=activeClip.bytes && activeClip.received===activeClip.bytes.length;
     const offset=frame-stops[dest];
     const lead=Math.min(indexAt(frame)+36,base[dest+1])-base[dest];
@@ -431,7 +510,8 @@ function groveRoute(aspect, profiles, last=899) {
     // At a guided landing we already have a full-size still. At a manual
     // pause replace the temporary picture with the same original sample.
     const atRest=!flight && (painted===frame || (stop>=0 && requested===stop));
-    if (atRest && streaming && stop>=0 && !activeClip.ready(indexAt(frame)-base[dest])) {
+    if (atRest && streaming && stop>=0 && !activeClip.ready(local) &&
+        (requested===stop || stills[stop]?.naturalWidth || !activeClip.progressive)) {
       waiting=null;
       cancelSeek();
       buffering(false);
@@ -495,7 +575,11 @@ function groveRoute(aspect, profiles, last=899) {
     waiting=null;
     if (temporary && !flight && painted===frame) {settle();queue();}
     if (painted!==frame) queue();
-    else if (!temporary) {settle();cancelSeek();}
+    else if (!temporary) {
+      settle();
+      cancelSeek();
+      if (!flight && clip.deferred && motionReady) queue();
+    }
     // Warm the next six samples before crossing a file boundary. Keep the
     // outgoing group for a short reversal, then free its decoded surfaces.
     clips.forEach((c,j)=>{
@@ -515,6 +599,9 @@ function groveRoute(aspect, profiles, last=899) {
 
   function reset() {
     cancelSeek();
+    clearTimeout(idleWarm);
+    idleWarm=0;
+    travelDirection=1;
     clearTimeout(detailTimer);
     route=makeRoute();
     for (const clip of [...clips,...previews]) clip?.close();
