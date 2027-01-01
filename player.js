@@ -1,7 +1,18 @@
 /* The original MP4 files use groups of six I/P samples in presentation
    order. Each group can be decoded independently from its keyframe. */
 class FrameTrack {
-  constructor(url, wake, background=false) {
+  // Estimate the cost of the next GOP from completed transfers. The rate
+  // is shared across clips because they all come from the same origin.
+  static rate = 2200; // bytes/ms until we measure the current connection
+  static canSeek = false;
+  static measure(bytes,ms) {
+    if (ms<40 || bytes<32768) return;
+    const rate=Math.min(30000,bytes/ms);
+    FrameTrack.rate=FrameTrack.measured ? .65*FrameTrack.rate+.35*rate : rate;
+    FrameTrack.measured=true;
+  }
+
+  constructor(url, wake, background=false, distant=false) {
     this.url = url;
     this.wake = wake;
     this.controller = new AbortController();
@@ -14,8 +25,16 @@ class FrameTrack {
     this.received = 0;
     this.fetchedThrough = new Map();
     this.progressive = !!(this.index && window.VideoDecoder && window.EncodedVideoChunk);
-    if (location.protocol === 'file:') this.useVideo(url);
-    else this.download(background);
+    if (location.protocol === 'file:') return this.useVideo(url);
+    if (FrameTrack.canSeek && this.progressive) {
+      // The films share a host. Don't wait for a fresh set of headers to
+      // seek if a later chapter's sequential request is slow to start.
+      this.bytes=new Uint8Array(this.index.offsets.at(-1));
+      this.ranges=true;
+      this.paused=distant;
+      this.lastProgress=-Infinity;
+    }
+    if (!this.paused) this.download(background);
   }
 
   get closed() { return this.controller.signal.aborted; }
@@ -45,14 +64,14 @@ class FrameTrack {
     this.transfer.abort();
   }
 
-  resume(delay=0) {
-    if (!this.paused || this.closed || this.resumeTimer || this.priority) return;
-    if (!delay) return this.download();
+  resume(delay=0,background=false) {
+    if (!this.paused || this.closed || this.resumeTimer || this.priority || this.finishing) return;
+    if (!delay) return this.download(background);
     // Let consecutive seeks share the same pause instead of restarting
     // a large transfer between individual wheel events.
     this.resumeTimer=setTimeout(()=>{
       this.resumeTimer=0;
-      this.resume();
+      this.resume(0,background);
     },delay);
   }
 
@@ -73,7 +92,11 @@ class FrameTrack {
           !response.headers.get('content-range')?.startsWith('bytes '+resume+'-'))
         throw new Error('Incorrect resume offset');
       if (resume && response.status===200) this.received=0;
-      this.ranges = response.status===206 || (!resume && response.headers.get('accept-ranges') === 'bytes');
+      // Some hosts advertise byte ranges but reply with the complete film.
+      // Keep using that stream after a rejected seek.
+      this.ranges = this.ranges!==false && (!resume || response.status===206) &&
+        (response.status===206 || response.headers.get('accept-ranges')==='bytes');
+      if (this.ranges) FrameTrack.canSeek=true;
       if (!this.progressive && this.ranges) {
         // The native player can seek the original HTTP file directly.
         // Whole-file hosts still need the local blob below.
@@ -88,6 +111,8 @@ class FrameTrack {
         return;
       }
       const reader = response.body.getReader();
+      this.lastProgress=this.started=performance.now();
+      let sampleStart=this.started, sampleOffset=this.received;
       this.bytes ??= new Uint8Array(this.index.offsets.at(-1));
       // A seek can precede the response headers on a cold chapter. As soon
       // as range support is known, let it bypass the sequential download.
@@ -103,8 +128,15 @@ class FrameTrack {
         this.bytes.set(value.subarray(0,n),this.received);
         this.received += n;
         this.lastProgress=performance.now();
+        if (this.lastProgress-sampleStart>=145) {
+          FrameTrack.measure(this.received-sampleOffset,this.lastProgress-sampleStart);
+          sampleStart=this.lastProgress;
+          sampleOffset=this.received;
+        }
         const reachedTarget=this.targetEnd>this.received-n && this.received>=this.targetEnd;
-        if (reachedTarget || (this.waitUntil && this.received >= this.waitUntil)) {
+        if (reachedTarget || this.received>=this.wakeAt ||
+            (this.waitUntil && this.received >= this.waitUntil)) {
+          this.wakeAt=Infinity;
           this.waitUntil = 0;
           this.wake();
         }
@@ -125,10 +157,11 @@ class FrameTrack {
   // This lets small forward steps reuse the same keyframe.
   cancelPriority() {
     this.priority?.controller.abort();
-    this.priority=null;
+    this.finishing?.controller.abort();
+    this.finishing=this.priority=null;
   }
 
-  async prioritize(n, ahead=0) {
+  async prioritize(n,ahead=0,direction=0) {
     if (!this.progressive || !this.bytes || this.closed) return;
     const group=n-n%this.span;
     const offsets=this.index.offsets;
@@ -147,27 +180,39 @@ class FrameTrack {
     }
     // Adjacent stops often share a keyframe. Fetch only the missing tail.
     const start=Math.max(this.received,offsets[this.fetchedThrough.get(group) ?? group]);
-    const pending=this.priority;
-    if (pending) {
-      const covered=pending.group<=group && pending.end>=end;
-      const arriving=pending.pos>=start && performance.now()-pending.progress<350;
-      if (ahead || (covered && (!pending.ahead || arriving))) return;
+    const started=performance.now();
+    if (!this.ranges) return;
+    if (this.priority) {
+      // Start the next request while the last few packets are in transit.
+      // Keep at most one such overlap and never fetch the same bytes twice.
+      if (this.finishing || !ahead || this.priority.ahead!==1 ||
+          (start<this.priority.end && end>offsets[this.priority.group])) return;
+      this.finishing=this.priority;
     }
-    this.cancelPriority();
-    const arriving=performance.now()-this.lastProgress<300;
-    if (!this.ranges || (arriving && offsets[group]<this.received+65536)) return;
     const controller=new AbortController();
-    const request=this.priority={controller,group,end,ahead,start,pos:start,progress:performance.now()};
+    const request=this.priority={controller,group,end,ahead,direction,pos:start};
     const {signal}=controller;
     // A large group can take several seconds on a constrained connection.
     const deadline=Math.min(15000,Math.max(5000,1500+(end-start)/52));
     const timeout=setTimeout(()=>{
-      if (this.priority?.controller===controller) {
+      if (this.priority===request || this.finishing===request) {
         if (!ahead) this.ranges=false;
         controller.abort();
       }
     },deadline);
+    // A cold CDN connection can stop producing data for seconds. Allow a
+    // single early retry for a silent request, never restart a flowing one.
+    let idle;
+    const watch=()=>{
+      clearTimeout(idle);
+      if (this.retriedRange===group) return;
+      idle=setTimeout(()=>{
+        this.retriedRange=group;
+        controller.abort();
+      },1450);
+    };
     try {
+      watch();
       const response=await fetch(this.url,{
         headers:{Range:'bytes='+start+'-'+(end-1)}, priority:'high', signal
       });
@@ -183,25 +228,31 @@ class FrameTrack {
       while (pos<end) {
         const {done,value}=await reader.read();
         if (done || signal.aborted || this.closed || !this.progressive || pos+value.length>end) return;
+        watch();
         this.bytes.set(value,pos);
         pos+=value.length;
         request.pos=pos;
-        request.progress=performance.now();
         const before=next;
         while (next<through && offsets[next+1]<=pos) {
           const first=next-next%this.span;
           this.fetchedThrough.set(first,++next);
         }
-        if (next!==before && next<through) this.wake();
+        if (next!==before && next<through) {
+          request.next=next;
+          this.wake();
+        }
       }
+      FrameTrack.measure(end-start,performance.now()-started);
       if (!this.paused && this.received<this.bytes.length) this.watchProgress();
       return true;
     } catch {
       // The original stream remains authoritative if a range fails.
       if (!signal.aborted && !ahead) this.ranges=false;
     } finally {
+      clearTimeout(idle);
       clearTimeout(timeout);
-      if(this.priority?.controller===controller) this.priority=null;
+      if (this.priority===request) this.priority=null;
+      if (this.finishing===request) this.finishing=null;
     }
   }
 
@@ -307,7 +358,10 @@ class FrameTrack {
       if (wanted!==undefined) {
         if (offsets[wanted+1]>this.received) this.waitUntil=offsets[wanted+1];
         else while (end<fullEnd && offsets[end+1]<=this.received) end++;
-      } else this.waitUntil=offsets[fullEnd];
+      } else {
+        this.waitUntil=offsets[fullEnd];
+        return;
+      }
     }
     if (group<0 || group>=end || this.busy) return;
     if (this.groups.get(group)>=end) {
@@ -326,6 +380,10 @@ class FrameTrack {
             const n=Math.round(f.timestamp*30/1e6);
             this.cache.get(n)?.close();
             this.cache.set(n,f);
+            if (this.wanted===n) {
+              this.wanted=null;
+              this.wake();
+            }
           },
           error:()=>this.fallback()
         });
@@ -362,6 +420,7 @@ class FrameTrack {
     if (this.progressive) {
       const group=n-n%this.span;
       const frame=this.cache.get(n);
+      this.wanted=frame ? null : n;
       if (!frame) this.decode(group,n);
       else {
         this.decode(group);
@@ -377,4 +436,13 @@ class FrameTrack {
     try { v.currentTime=(n+.25)/30; }
     catch { this.failed=true;this.wake(); }
   }
+}
+
+// Start the first transfer as soon as the packet index is available. The
+// page adopts this same stream, including bytes received before first paint.
+if (window.groveFrames && window.VideoDecoder && window.EncodedVideoChunk &&
+    location.protocol!=='file:' && !location.hash &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const suffix=matchMedia('(aspect-ratio <= 1/1)').matches ? '-p' : '';
+  FrameTrack.opening=new FrameTrack('public/grove/1'+suffix+'.mp4',()=>{},true);
 }

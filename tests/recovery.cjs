@@ -59,5 +59,48 @@ const site=process.env.SITE_URL || 'http://127.0.0.1:4189/';
     const counts=await page.evaluate(()=>({streams:tried,retries}));
     assert(counts.streams<=2,'Repeated full transfers during the same failure');
     console.log('Original recovered after interrupted transfer',counts);
+    await page.close();
+
+    // A cold seek into the final chapter should survive a silent range
+    // request, or a server that ignores Range and returns the whole file.
+    for (const mode of ['headers','silent','ignored']) {
+      const tab=await browser.newPage({viewport:{width:390,height:844}});
+      const audit=await monitor(tab);
+      await tab.addInitScript(mode=>{
+        const request=window.fetch;
+        window.attempts=0;
+        window.aborted=false;
+        window.fetch=(url,options={})=>{
+          const range=new Headers(options.headers).get('range');
+          if (!String(url).endsWith('/4-p.mp4')) return request(url,options);
+          if (mode==='headers' ? range : !range) return request(url,options);
+          attempts++;
+          if (mode==='ignored') return request(url,{...options,headers:{}});
+          if (attempts>1) return request(url,options);
+          return new Promise((resolve,reject)=>{
+            options.signal.addEventListener('abort',()=>{
+              window.aborted=true;
+              reject(options.signal.reason);
+            },{once:true});
+          });
+        };
+      },mode);
+      await tab.goto(site);
+      await held(tab,0);
+      await tab.waitForFunction(()=>FrameTrack.canSeek);
+      if (mode==='headers') {
+        await seek(tab,632);
+        await tab.waitForFunction(()=>window.attempts===1);
+      }
+      await seek(tab,811);
+      await held(tab,811);
+      const state=await tab.evaluate(()=>({attempts,aborted}));
+      if (mode==='silent') assert(state.aborted && state.attempts>=2);
+      else if (mode==='headers') assert(state.aborted,'Still waiting for the chapter headers');
+      else assert.equal(state.attempts,1,'Retried a rejected range');
+      await audit.check();
+      console.log(mode,'range recovered',state);
+      await tab.close();
+    }
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

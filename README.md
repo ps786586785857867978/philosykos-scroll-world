@@ -66,9 +66,9 @@ No build, API key or generation service is required. GitHub Pages serves the ver
 
 ### Loading the original films
 
-The player loads the current film progressively and preloads nearby footage. On GitHub Pages, it can [request a section of a film directly](production/README.md#loading-on-a-slow-connection) when you jump ahead or scroll back. The camera follows the same timing curve in both directions.
+The first film starts loading while the page is setting up. As you scroll, the player uses your direction, speed and recent download times to [request the next section of the original film](production/README.md#loading-on-a-slow-connection). It can start loading the next chapter before you reach the join.
 
-Each chapter has a full-size still for its landing. Between chapters, the player seeks the exact frame where you stop. On a slow connection, movement may pause while that part of the film downloads.
+All motion uses the same full-resolution footage you see when you stop. If a fast swipe outruns the connection, the player spaces out the available frames and gives the exact stopping position priority when you let go. On a slow connection the last sharp frame can still hold briefly. Each chapter also has a full-size still for direct entry and reduced motion.
 
 ## Process and sources
 
@@ -106,6 +106,8 @@ PHONE=1 node tests/landings.cjs
 node tests/holds.cjs
 node tests/loading.cjs
 node tests/recovery.cjs
+MBPS=12 node tests/cadence.cjs
+MBPS=12 PHONE=1 node tests/cadence.cjs
 node tests/gestures.cjs
 FAST=1 node tests/gestures.cjs
 SLOW=1 node tests/gestures.cjs
@@ -116,3 +118,5 @@ PHONE=1 node tests/stops.cjs
 The walkthrough covers desktop, mobile, landscape, reduced motion, unavailable video, rotation, history and interrupted navigation. The fallback tests compare actual native video times around all three joins. The sweeps check that drawn frames move in order. The landing tests measure pace, easing and single-frame reversals. The hold test compares edge contrast and brightness in screenshots of all five stops and four intermediate frames on desktop and a high-density phone viewport.
 
 The loading, recovery, gesture and stop tests check how the original films load during scrolling, reversals, pauses and interrupted transfers. They check the decoded resolution and the frame reached at each stop. For these tests, set `SITE_URL` to a server that supports HTTP byte ranges, such as the live GitHub Pages deployment.
+
+The cadence test scrolls from the first tree to the bottle over 20 seconds with a cold cache. It reports the time to first motion, the longest gap between frames and how often a gap exceeds 160 ms. Use `MBPS=0` to test the connection without browser throttling.

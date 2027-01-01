@@ -180,21 +180,30 @@ function groveRoute(aspect, profiles, last=899) {
     if (painted!==stops[i]) updateStory(stops[i]);
   }
 
-  function load(i,background=false) {
+  function load(i,background=false,distant=false) {
     if (i<0 || i>=4 || stillMode()) return;
     const tracks=clips;
     const retry=!flight && !background && tracks[i]?.stalled && !tracks[i].retried;
     if (tracks[i] && !retry) {
-      if (!background && !tracks[i].priority) tracks[i].resume();
+      if (background || flight || !distant || tracks[i].ranges===false)
+        tracks[i].resume(0,background);
       return;
     }
-    const clip=new FrameTrack(src(i,'mp4'),()=>{
+    const wake=()=>{
       if (clips!==tracks || tracks[i]!==clip) return;
       if (waiting!==null && legAt(waiting)===i && clip.progressive) {
         if(pending)cancelAnimationFrame(pending);
         render(performance.now());
       } else queue();
-    },background);
+    };
+    const url=src(i,'mp4');
+    let clip=FrameTrack.opening;
+    FrameTrack.opening=null;
+    if (clip?.url===url) clip.wake=wake;
+    else {
+      clip?.close();
+      clip=new FrameTrack(url,wake,background,distant);
+    }
     clip.retried=!!retry;
     tracks[i]=clip;
   }
@@ -217,6 +226,11 @@ function groveRoute(aspect, profiles, last=899) {
     const target=seekTarget=frame;
     seekTimer=setTimeout(()=>{
       if (flight || target!==frame || painted===frame) return;
+      if (performance.now()-inputTime<48) {
+        seekTarget=null;
+        seekOnPause();
+        return;
+      }
       const dest=legAt(target), clip=clips[dest], n=indexAt(target)-base[dest];
       if (!clip || clip.failed) return;
       if (clip.ready(n)) {
@@ -233,26 +247,108 @@ function groveRoute(aspect, profiles, last=899) {
         settle();
         queue();
       }
-    },65);
+    },55);
   }
 
-  // Let one original range take priority over background transfers. If
+  // Give original samples on this gesture priority over background transfers. If
   // input changes, only paint frames that are still on the way to the target.
   function fetchPosition(clip,n,groups) {
     if (!clip.progressive || !clip.ranges || clip.ready(n) || clip.closed) return;
     const offsets=clip.index.offsets;
     const first=n-n%clip.span;
-    if (clip.priority) {
-      if (groups || (clip.priority.group<=first && clip.priority.end>=offsets[n+1])) return;
-      clip.cancelPriority();
+    for (const range of [clip.priority,clip.finishing]) {
+      if (range && range.group<=first && range.end>=offsets[n+1] &&
+          (groups || offsets[first]-range.pos<131072)) return;
     }
-    if (offsets[first]<clip.received+65536 && performance.now()-clip.lastProgress<300) return;
+    if (!groups) clip.cancelPriority();
+    if (!clip.paused && offsets[first]<clip.received+65536 && performance.now()-clip.lastProgress<300) return;
     clip.pause();
-    clip.prioritize(n,groups).then(()=>{
-      if (clip.closed || clip.priority) return;
-      if (clips[legAt(frame)]===clip) clip.resume(180);
+    clip.prioritize(n,groups,speed).then(()=>{
+      if (clip.closed) return;
+      if (clips[legAt(frame)]===clip) clip.resume(450);
       queue();
     });
+  }
+
+  // Measure manual movement in the same units as the camera curve. While a
+  // swipe is sustained, aim a request at the group due when its bytes arrive.
+  // Predictions only affect downloads, never the pose drawn on the canvas.
+  let speed=0, inputTime=0, lastDraw=0, inputPosition=0;
+  function observeInput(now) {
+    const position=clamp(scrollY/dist())*last;
+    const dt=now-inputTime;
+    const change=position-inputPosition;
+    if (flight || requested!==null || !inputTime || dt>140 || change*speed<0) speed=0;
+    else if (dt>=4) speed=.68*speed+.32*Math.max(-.35,Math.min(.35,change/dt));
+    inputTime=now;
+    inputPosition=position;
+  }
+
+  function supply(clip,leg,n,now) {
+    if (!clip.progressive || !clip.ranges || clip.failed || clip.complete) return;
+    const offsets=clip.index.offsets, span=clip.span, count=offsets.length-1;
+    const group=n-n%span;
+    const rate=FrameTrack.rate;
+    const cost=(offsets[Math.min(count,group+span)]-offsets[group])/rate;
+    const moving=now-inputTime<55;
+    const loading=clip.priority;
+    const overlap=moving && !clip.finishing && loading?.ahead===1 && loading.next &&
+      (loading.end-loading.pos)/rate<85;
+    if (!moving) {
+      if (!clip.ready(n)) fetchPosition(clip,n,0);
+      return;
+    }
+    if (loading && !overlap) {
+      // Drop obsolete predictions on a reversal. Keep the active group if
+      // the gesture is still headed toward it.
+      const reversed=(loading.group-n)*speed<0 && loading.direction*speed<0 && Math.abs(loading.group-n)>span;
+      const passed=loading.ahead>1 && loading.next && n-loading.next>span*2 && speed>0;
+      if (!reversed && !passed) return;
+      clip.cancelPriority();
+    }
+    // A continuous response has no extra network round trips. Don't trade
+    // it for short requests when it is on track to deliver the next group.
+    if (!clip.paused && now-clip.lastProgress<300 &&
+        (offsets[group]-clip.received<Math.max(180000,rate*185) ||
+         (now-clip.started<165 && n<60))) return;
+    const origin=base[leg];
+    const distance=route.distance(frame);
+    const project=ms=>indexAt(route.pose(distance+speed*ms))-origin;
+    // Bound a prediction by travel distance too. A flick can otherwise
+    // request the bottle while the visitor is still looking at the tree.
+    const step=Math.min(720,Math.max(70,cost+25)+(overlap?75:0),
+      72/Math.max(.001,Math.abs(speed)));
+    // When this group would arrive beyond a join, spend that request on
+    // the incoming film. The outgoing film stays available for reversals.
+    const expected=route.pose(Math.max(0,Math.min(last,distance+speed*step*.8)));
+    const future=legAt(expected);
+    if (speed && future!==leg && FrameTrack.canSeek) {
+      const next=indexAt(expected)-base[future];
+      load(future,false,true);
+      const incoming=clips[future];
+      if (!incoming.ready(next)) {
+        if (!incoming.priority) fetchPosition(incoming,next,1);
+        return;
+      }
+    }
+    let aim=Math.min(count-1,Math.max(0,project(step*.86)));
+    if (!speed || Math.abs(n-aim)<span/2) aim=n;
+    const continuous=speed>=0 && project(step)-n<=span;
+    if (continuous && !clip.ready(n) && !overlap) aim=n;
+    if (overlap && aim-aim%span===loading.group) {
+      aim=loading.group+(speed<0?-span:span);
+      if (aim<0 || aim>=count) return;
+    }
+    if (aim===count-1 && speed>0 && !clip.ready(aim)) return fetchPosition(clip,aim,1);
+    if (clip.ready(aim)) {
+      if (!clip.ready(n)) aim=n;
+      else {
+        const d=speed<0 ? -1 : 1;
+        aim=aim-aim%span+d*span;
+        if (aim<0 || aim>=count || clip.ready(aim)) return;
+      }
+    }
+    fetchPosition(clip,aim,continuous && !overlap ? 8 : 1);
   }
 
   let loadNotice=0;
@@ -309,21 +405,37 @@ function groveRoute(aspect, profiles, last=899) {
     if (seekTarget!==null && (flight || frame!==seekTarget || painted===frame)) cancelSeek();
     if (stillMode()) {poster(nearest(frame));return;}
     const dest=legAt(frame);
-    load(dest);
-    const activeClip=clips[dest];
     const local=indexAt(frame)-base[dest];
+    const manual=!flight && requested===null && streaming;
+    load(dest,false,manual && local>=6);
+    const activeClip=clips[dest];
     const offset=frame-stops[dest];
-    const lead=Math.min(indexAt(frame)+36,base[dest+1])-base[dest];
-    // Warm adjacent originals once the current chapter has a safe lead.
-    if (activeClip.complete || activeClip.ready(lead)) {
-      if (offset>32) load(dest+1,true);
+    const lead=Math.min(local+36,base[dest+1]-base[dest]);
+    // Start the neighboring stream when we have a contiguous lead. Reopen
+    // preloads paused during a fast gesture as soon as the lead recovers.
+    const buffered=activeClip.progressive ?
+      activeClip.received>=activeClip.index.offsets[lead+1] : activeClip.ready(lead);
+    if (activeClip.complete || buffered) {
+      if (offset>32 || (activeClip.complete && !navigator.connection?.saveData)) load(dest+1,true);
       if (offset<80) load(dest-1,true);
     } else {
       for (const clip of clips) {
         if (clip && clip!==activeClip) {
+          // Leave a running preload alone until the lead falls below two
+          // groups. Using separate start/stop thresholds avoids churn.
+          if (activeClip.progressive && activeClip.received>=
+              activeClip.index.offsets[Math.min(local+12,lead)+1]) continue;
+          const i=clips.indexOf(clip);
+          if (manual && performance.now()-inputTime<55 && clip.priority && (i-dest)*speed>0 &&
+              Math.abs(route.distance(stops[Math.max(i,dest)])-route.distance(frame))<Math.abs(speed)*700)
+            continue;
           clip.cancelPriority();
           clip.pause();
         }
+      }
+      if (activeClip.progressive) {
+        activeClip.wakeAt=activeClip.index.offsets[lead+1];
+        if (manual) supply(activeClip,dest,local,performance.now());
       }
     }
     // The animation may still be waiting for an earlier sample when the
@@ -386,22 +498,44 @@ function groveRoute(aspect, profiles, last=899) {
       }
     }
     let leg=legAt(waiting);
-    load(leg,leg!==dest);
-    // On a slow link use any original samples already delivered along
-    // this gesture. Never move past the requested frame or go backwards.
-    if (!flight && !activeClip.failed && !clips[leg].ready(indexAt(waiting)-base[leg])) {
-      if (clips[leg].failed || activeClip.ready(local)) {
-        waiting=frame;
-        leg=dest;
-      } else if (activeClip.progressive) {
-        const from=indexAt(painted)-base[dest];
-        for (let k=local; k>=0 && k<=base[dest+1]-base[dest] && (k-from)*direction>0; k-=direction) {
-          if (!activeClip.ready(k)) continue;
-          waiting=times[base[dest]+k];
-          leg=dest;
-          break;
-        }
+    if (leg!==dest && manual && !clips[leg]?.ready(indexAt(waiting)-base[leg])) {
+      waiting=frame;
+      leg=dest;
+    }
+    if (!clips[leg]) load(leg,leg!==dest);
+    // With limited bandwidth, spread a newly available group over several
+    // paints. Only use real samples on the path from the display to the
+    // requested pose. A reversal or an exact stop bypasses this pacing.
+    const runway=local+direction*activeClip.span;
+    if (manual && activeClip.progressive && !activeClip.failed && performance.now()-inputTime<55 &&
+        (!activeClip.ready(local) || ((activeClip.priority || activeClip.paused) &&
+          runway>=0 && runway<=base[dest+1]-base[dest] && !activeClip.ready(runway)))) {
+      const from=indexAt(painted), to=base[dest]+local;
+      // Near a join, even a short scroll covers many closely spaced
+      // samples. Limit catch-up in scroll distance rather than frame count.
+      const edge=indexAt(route.pose(route.distance(frame)-direction*90));
+      let k=direction>0 ? Math.max(from+1,edge) : Math.min(from-1,edge);
+      for (; (to-k)*direction>=0; k+=direction) {
+        const j=legAt(times[k]), track=clips[j], localK=k-base[j];
+        if (!track?.progressive || !track.ready(localK)) continue;
+        const offsets=track.index.offsets, first=localK-localK%track.span;
+        const size=offsets[Math.min(first+track.span,offsets.length-1)]-offsets[first];
+        // Drain more quickly when another group is buffered or input has
+        // raced ahead. Never impose the network cadence on a warm film.
+        const late=Math.abs(route.distance(frame)-route.distance(times[k]))>33;
+        const more=localK+direction*track.span;
+        const queued=more>=0 && more<offsets.length-1 && track.ready(more);
+        const interval=Math.min(late || queued ? 32 : 132,Math.max(16,size/FrameTrack.rate/track.span));
+        if (performance.now()-lastDraw<interval-3) {waiting=null;queue();return;}
+        waiting=times[k];
+        leg=j;
+        break;
       }
+    }
+    if (!flight && !activeClip.failed && !clips[leg].ready(indexAt(waiting)-base[leg]) &&
+        (clips[leg].failed || activeClip.ready(local))) {
+      waiting=frame;
+      leg=dest;
     }
     const clip=clips[leg];
     if (clip.failed) {
@@ -419,17 +553,9 @@ function groveRoute(aspect, profiles, last=899) {
     const n=index-base[leg];
     const image=clip.sample(n,flight || skip ? 0 : direction);
     if (!image) {
-      if (clip.progressive && !clip.ready(n) && !clip.priority) {
-        if (flight) {
-          // A guided move started midway through an unbuffered chapter.
-          fetchPosition(clip,n,direction<0 ? 1 : 4);
-        } else if (activeClip.progressive && !activeClip.ready(local)) {
-          // A quick swipe can outrun the sequential download. Keep one
-          // group in flight and use its real frames as they become available.
-          if (performance.now()-targetChanged>=65) fetchPosition(activeClip,local,0);
-          else if (!activeClip.priority && Math.abs(indexAt(frame)-indexAt(painted))>12)
-            fetchPosition(activeClip,local,1);
-        }
+      if (flight && clip.progressive && !clip.ready(n) && !clip.priority) {
+        // A guided move started midway through an unbuffered chapter.
+        fetchPosition(clip,n,direction<0 ? 1 : 4);
       }
       buffering(true);
       return;
@@ -437,6 +563,7 @@ function groveRoute(aspect, profiles, last=899) {
     if(skip) prepare(ahead);
     buffering(false);
     show(image,waiting);
+    lastDraw=performance.now();
     waiting=null;
     if (painted!==frame) queue();
     else {settle();cancelSeek();}
@@ -464,6 +591,7 @@ function groveRoute(aspect, profiles, last=899) {
     painted=-1;
     settle();
     direct=true;
+    speed=inputTime=lastDraw=0;
     mediaSuffix=portrait.matches?'-p':'';
     stills=[];
     queue();
@@ -606,6 +734,7 @@ function groveRoute(aspect, profiles, last=899) {
   history.scrollRestoration='manual';
   addEventListener('popstate',followHash);
   addEventListener('scroll',()=>{
+    observeInput(performance.now());
     if(!flight && requested!==null && dist()===travelHeight && frameAt()!==stops[requested]) {
       requested=null;
       if(location.hash)history.replaceState(null,'',location.pathname+location.search);

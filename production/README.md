@@ -27,11 +27,13 @@ For any replacement film, regenerate the five posters for its orientation and th
 
 The opening still and local WOFF2 fonts take priority. The three Latin font subsets total about 53 kB. They retain the original letter outlines, spacing and layout features for the site copy. The original TTF files remain as fallbacks. The first wide clip is 15.54 MB, and the first portrait clip is 7.64 MB. A browser without WebCodecs can seek the MP4 directly on a server that supports byte ranges. Whole-file servers use a local blob.
 
-The [player](../player.js) uses only the original MP4s for motion. It reads the current film sequentially, decodes complete samples as they arrive and preloads nearby footage. This keeps the original resolution and camera timing throughout the walk.
+The [player](../player.js) uses only the original MP4s for motion. It starts reading the first film as soon as the packet index and decoder code are ready. The page reuses that request. A continuous download can run through the whole film when it keeps up with the scroll. The player starts a neighbouring download once the current film has a safe lead, and resumes it after a fast swipe.
 
 On servers that support HTTP byte ranges, the player can jump to an unbuffered position. The packet index identifies the preceding keyframe and the last byte of the requested sample. Since the films contain no B-frames, WebCodecs can reconstruct the exact frame at a stop without waiting for later samples. On servers without range support, the sequential download must reach the requested position.
 
-On a slow connection, the player may hold the last picture while the next frame downloads. The five full-size stills provide the opening view, chapter landings and reduced-motion mode.
+During rapid scrolling, [script.js](../script.js) estimates which group of frames the visitor will reach next. It uses recent transfer times and scroll velocity to schedule requests across chapter boundaries. The next request can start while the previous group is finishing. Prediction affects which bytes load first. The scroll position still determines the final picture in both directions.
+
+If bandwidth drops, the player displays available samples in order over several screen refreshes. It may hold the last picture when it runs out of frames. A stop gives the exact requested sample priority over speculative work. The five full-size stills provide the opening view, chapter landings and reduced-motion mode.
 
 ## Motion and framing
 
